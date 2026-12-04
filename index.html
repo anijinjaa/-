@@ -63,6 +63,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div class="p" id="hp">체력 <span id="hpn">100</span><div id="bar"><div id="barf"></div></div><div id="bar2"><div id="barf2"></div></div></div>
   <canvas id="mm" width="160" height="160"></canvas>
   <div class="p" id="lean"></div>
+  <div class="p" id="inv" style="left:50%;bottom:150px;transform:translateX(-50%);font-size:15px;display:none;color:#7fd8ff"></div>
   <div class="p" id="ammo">12 / ∞</div>
   <div class="p" id="wsel"><span data-w="0">1 소총</span><span data-w="1">2 샷건</span><span data-w="2">3 저격총</span><span data-w="3">4 로켓</span><span data-w="4">5 유탄</span></div>
 </div>
@@ -71,7 +72,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <p id="msg">16킬을 먼저 달성하거나, 6분 안에 가장 많이 처치하면 승리</p>
   <p>WASD 이동 · 마우스 조준 · 클릭/Space 발사 · R 재장전 · Shift 달리기(최대 2.6초, 소총 연사 중·저격 스코프 중엔 이동 속도 감소, 샷건·저격총·로켓은 달리다 쏘면 걷기 속도로 감속) · ←→ 키로도 시점 이동 · 시점은 좌우로만 회전 · [ ] 키: 마우스 감도 조절</p>
   <p>1 소총(연사) · 2 샷건(펌프식, 근거리 산탄) · 3 저격총(볼트식, 스코프 조준 시 한 방 처치 · 줌 없이 78) · 4 로켓(1발, 폭발 범위 피해) · 5 유탄(1발, 포물선으로 떨어짐, 폭발 범위 피해) · 저격총: Space 짧게 = 발사, 0.3초 이상 누름 = 스코프, 떼면 발사 · 우클릭 누르고 있기 = 스코프(발사는 왼클릭)</p>
-  <p>모든 부위 데미지 동일 · 혼자 연습: 봇 3명과 데스매치 · 멀티플레이: 방 코드로 최대 10명, 봇 없음</p><p>5초 동안 피해가 없으면 체력이 0.2초마다 2씩 회복</p><p>물리엔진 적용: 봇·구조물과 실제로 충돌</p><p>픽셀 렌더링 · 저사양 최적화: 프레임에 맞춰 해상도·그림자 갱신 주기 자동 조절</p>
+  <p>모든 부위 데미지 동일 · 소총·저격총은 멀수록 데미지 감소 · 부활 후 2.3초 무적 · 혼자 연습: 봇 3명과 데스매치 · 멀티플레이: 방 코드로 최대 10명, 봇 없음</p><p>5초 동안 피해가 없으면 체력이 0.2초마다 2씩 회복</p><p>물리엔진 적용: 봇·구조물과 실제로 충돌</p><p>픽셀 렌더링 · 저사양 최적화: 프레임에 맞춰 해상도·그림자 갱신 주기 자동 조절</p>
   <p>무게: 3 저격총 이동·달리기 속도 90%, 스태미나 소모 1.3배 · 4 로켓·5 유탄 이동·달리기 속도 82%, 스태미나 소모 1.5배</p>
   <p>Q/E 누르고 있는 동안 상체 기울이기 · 기울인 채 이동 가능, 달리기 불가</p>
   <p>피 흔적은 4초, 탄 자국은 2.6초 뒤 서서히 사라짐</p>
@@ -390,10 +391,13 @@ const shotgunM=mount(makeShotgun(),GFS),sniperM=mount(makeSniper(),GFN),rpgM=mou
 const shellM=gadd(new THREE.CylinderGeometry(.011,.011,.05,6),new THREE.MeshStandardMaterial({color:0xb02a20,flatShading:true}),0,0,0);
 shellM.rotation.x=Math.PI/2;shellM.visible=false;
 // 무기 정의: 탄창, 발사 간격, 연사 여부, 산탄 수, 퍼짐(rad), 반동, 거리별 데미지(봇 체력 100), 펌프/볼트 동작 시간
+// 거리별 데미지 감소: near(m)까지는 그대로, far(m)까지 직선으로 줄어 최소 minK배 (그 뒤로는 최소값 유지)
+// 소총 23 → 15m부터 줄어 60m에서 14 / 저격총(스코프 100·줌 없이 78) → 40m부터 줄어 110m에서 80%
+function falloff(base,d,near,far,minK){const k=d<=near?1:Math.max(minK,1-(1-minK)*(d-near)/(far-near));return Math.round(base*k)}
 const WEAPONS=[
- {id:0,name:"소총",model:rifle,mag:12,cd:.14,auto:true,pellets:1,spread:0,kick:1,imp:3,dmgAt:()=>23,snd:[220,.12,"sawtooth",.1],lRest:L_REST,rlTime:()=>RL},
+ {id:0,name:"소총",model:rifle,mag:12,cd:.14,auto:true,pellets:1,spread:0,kick:1,imp:3,dmgAt:d=>falloff(23,d,15,60,14/23),snd:[220,.12,"sawtooth",.1],lRest:L_REST,rlTime:()=>RL},
  {id:1,name:"샷건",model:shotgunM,mag:6,cd:.8,auto:false,pellets:8,spread:.06,kick:2.2,imp:1.5,dmgAt:d=>d<10?20:d<22?12:d<32?5:0,snd:[110,.28,"sawtooth",.16],lRest:gs([0,-.108,-.252],GFS),cycT:.55,rlTime:n=>.6+.45*n,pump:shotgunM.getObjectByName("pump")},
- {id:2,name:"저격총",model:sniperM,mag:3,cd:1.2,auto:false,pellets:1,spread:.03,kick:2.5,imp:8,dmgAt:()=>P.zoom>.85?100:78, /* 스코프 조준 시 100, 줌 없이 78 */snd:[150,.4,"sawtooth",.16],lRest:gs([0,-.08,-.2],GFN),cycT:1,rlTime:()=>2.6,rlBase:2.1,bolt:sniperM.getObjectByName("bolt"),smag:sniperM.getObjectByName("smag")},
+ {id:2,name:"저격총",model:sniperM,mag:3,cd:1.2,auto:false,pellets:1,spread:.03,kick:2.5,imp:8,dmgAt:d=>falloff(P.zoom>.85?100:78,d,40,110,.8), /* 스코프 조준 시 100, 줌 없이 78 */snd:[150,.4,"sawtooth",.16],lRest:gs([0,-.08,-.2],GFN),cycT:1,rlTime:()=>2.6,rlBase:2.1,bolt:sniperM.getObjectByName("bolt"),smag:sniperM.getObjectByName("smag")},
  {id:3,name:"로켓",model:rpgM,mag:1,cd:.4,auto:false,pellets:0,spread:0,kick:2.6,imp:0,dmgAt:()=>0,snd:[70,.7,"sawtooth",.22],lRest:gs([0,-.051,-.034],GFR),cycT:.4,rlTime:()=>3,rlBase:2.4,wh:rpgM.getObjectByName("wh"),rear:rpgM.getObjectByName("rearTip")}
 ];
 const HAND_REF=1.3; // 로켓 발사기(1.3배)를 들었을 때의 손·총 비율을 기준으로 통일
@@ -457,10 +461,11 @@ function randSpot(self){
   }
   return best||[30,0];
 }
+const SPAWN_INV=2.3; // 부활 후 무적 시간(초)
 function spawnPlayer(){
   const[x,z]=randSpot(P);
   P.body.position.set(x,.6,z);P.body.velocity.set(0,0,0);
-  P.pos.set(x,1.8,z);P.eye.copy(P.pos);
+  P.pos.set(x,1.8,z);P.eye.copy(P.pos);P.inv=SPAWN_INV; // 부활 무적
   yaw=Math.atan2(x,z);pitch=0; // 맵 중앙을 바라보며 시작
 }
 
@@ -600,6 +605,10 @@ function animBot(g,dt,spd){
   R.hipsG.position.y=.9+bob-runW*.06;
   R.hipsG.rotation.y=-s1*cur.twist*.6;R.hipsG.rotation.z=idle?0:c1*.03;
   R.spine.position.y=R.hipsG.position.y+.05;
+  { // 부활 무적 중엔 반투명으로 깜빡임
+    const blink=u.inv>0,op=blink?(Math.sin(performance.now()/60)>0?.35:.7):1;
+    for(const m of u.mats){if(m.transparent!==blink){m.transparent=blink;m.needsUpdate=true}m.opacity=op}
+  }
   R.spine.rotation.x=cur.lean;R.spine.rotation.y=s1*cur.twist*(1-u.aimW*.8)+(u.hold?u.tw0||0:0); // 견착: 상체를 비스듬히
   R.neck.rotation.x=-cur.lean*.8;R.neck.rotation.y=-R.spine.rotation.y*(u.hold?1:.8); // 머리는 정면 유지
   // 상체 기울이기: 허리 관절에서 옆으로 굽히고 머리가 조금 더 따라감, 하체는 그대로
@@ -656,7 +665,7 @@ function animBot(g,dt,spd){
 function respawnBot(g){
   const u=g.userData,[x,z]=randSpot(g);
   if(u.dead)world.addBody(u.body);
-  u.body.position.set(x,.6,z);u.body.velocity.set(0,0,0);u.hp=100;u.dead=false;u.ammo=12;u.rlT=0;u.rl=0;u.bleed=0;u.lean=u.leanT=0;u.peek=0;g.visible=true;
+  u.body.position.set(x,.6,z);u.body.velocity.set(0,0,0);u.hp=100;u.dead=false;u.inv=SPAWN_INV;u.ammo=12;u.rlT=0;u.rl=0;u.bleed=0;u.lean=u.leanT=0;u.peek=0;g.visible=true;
 }
 
 function beep(f,d,t="square",v=.08){
@@ -1252,7 +1261,7 @@ function explodeRocket(p,n,R=ROCKET,vis=false,hitObj=null){ // vis = 다른 사�
   if(hit){$("cross").classList.add("hit");setTimeout(()=>$("cross").classList.remove("hit"),120)}
 }
 function hitBot(b,by,dmg=23){
-  const u=b.userData;if(u.dead)return;
+  const u=b.userData;if(u.dead||u.inv>0)return; // 부활 무적 중엔 피해 없음
   if(u.remote){ // 원격 플레이어: 피해를 그 사람에게 보내고 맞은 표시만 (체력·사망은 맞은 쪽이 판정)
     netHitSend(u.pid,dmg);u.mats.forEach(m=>m.emissive.setHex(0xffffff));setTimeout(()=>u.mats.forEach(m=>m.emissive.setHex(0)),60);return;
   }
@@ -1302,7 +1311,7 @@ function updHitDirs(dt){
 }
 function clearHitDirs(){hitDirs.forEach(h=>h.el.remove());hitDirs.length=0}
 function hurt(d,by,from){
-  if(P.dead||!alive)return;
+  if(P.dead||!alive||P.inv>0)return; // 부활 무적 중엔 피해 없음
   P.hp-=d;P.safe=0;P.bleed=BLEED.time;P.drip=0;updHp();$("dmg").style.opacity=1;setTimeout(()=>$("dmg").style.opacity=0,120);
   screenBlood();
   if(from)addHitDir(by,from);
@@ -1431,7 +1440,7 @@ function botAI(g,dt){
   u.aim=bd<20?1:0;
   u.adt=(u.adt||0)+dt;
   if(Math.hypot(P.pos.x-bp.x,P.pos.z-bp.z)<20||(u.af=(u.af||0)+1)%2){animBot(g,u.adt,spd);u.adt=0}
-  u.atk-=dt;u.fire-=dt;
+  u.atk-=dt;u.fire-=dt;if(u.inv>0)u.inv-=dt;
   if(u.rlT>0){u.rlT-=dt;u.rl=1-u.rlT/BOT_RL;if(u.rlT<=0){u.rlT=0;u.rl=0;u.ammo=12}} // 봇 장전 중엔 쏘지 않음
   if(u.atk<=0&&bd<28&&u.rlT<=0&&(u.wb||0)<.15){ // 총이 벽에 막혀 들려 있으면 쏘지 않음
     // 총구 위치도 상체 기울기를 따라 옆으로 이동
@@ -1452,7 +1461,7 @@ function botAI(g,dt){
         if(best.id==="you"){hurt(8,u.id,o);beep(90,.1,"sawtooth",.08)}
         else{
           const q=best.bot.userData.body.position,p=new THREE.Vector3(q.x,1.3,q.z);
-          burst(p,1,8);bloodAt(p,dir);hitBot(best.bot,u.id);
+          burst(p,1,8);bloodAt(p,dir);hitBot(best.bot,u.id,falloff(23,bd,15,60,14/23));
         }
       }
     }else{
@@ -1491,7 +1500,7 @@ function drawMini(){
 // 방장이 방 코드를 만들면 참가자들은 방장에게 연결. 각자 자기 위치를 1초에 20번 방장에게 보내고,
 // 방장이 모두의 위치를 모아 다시 모두에게 보냄. 명중 판정은 쏜 사람이 하고, 체력·사망은 맞은 사람이 판정.
 // 점수와 남은 시간은 방장이 관리.
-const GAME_VER="2026-12-05 #11";
+const GAME_VER="2026-12-05 #12";
 const NET={mode:"solo",on:false,host:false,peer:null,conns:new Map(),hostConn:null,id:"you",players:{},remotes:new Map(),st:{},joinT:{},sendT:0,started:false};
 const MAXP=10,PCOL=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xa0b0f0,0xe0e0e0];
 const ME=()=>NET.on?NET.id:"you";
@@ -1655,7 +1664,7 @@ function setRemoteWeapon(g,w){
 function applyState(st){
   if(st.id===NET.id||!NET.players[st.id]||!NET.players[st.id].name)return; // 이름 정보가 없는 대상은 만들지 않음 (정체불명 캐릭터 방지)
   const r=NET.remotes.get(st.id)||makeRemote(st.id);
-  r.tp.set(st.p[0],st.p[1],st.p[2]);r.yaw=st.y;r.lean=st.l;r.dead=!!st.d||st.p[1]<-10;r.spd=st.v;r.rl=st.rl||0;r.wb=st.wb||0;r.last=performance.now();
+  r.tp.set(st.p[0],st.p[1],st.p[2]);r.yaw=st.y;r.lean=st.l;r.dead=!!st.d||st.p[1]<-10;r.spd=st.v;r.iv=st.iv||0;r.rl=st.rl||0;r.wb=st.wb||0;r.last=performance.now();
   if((st.w|0)!==r.g.userData.cw)setRemoteWeapon(r.g,st.w);
 }
 function netHit(dmg,by,from){
@@ -1687,7 +1696,7 @@ function netEvent(m){
 const STALE_MS=3000,LEAVE_MS=10000; // 이 시간 동안 소식이 없는 사람은 숨김 (탭이 멈췄거나 연결이 끊긴 경우)
 function netSendState(){
   if(!NET.on)return;
-  const b=P.body,st={t:"s",p:b&&alive&&!P.dead?v3a(b.position):[0,-50,0],y:+yaw.toFixed(3),l:+leanV.toFixed(2),d:(!alive||P.dead)?1:0,v:b?+Math.hypot(b.velocity.x,b.velocity.z).toFixed(1):0,w:CW.id,wb:+P.wb.toFixed(2),rl:P.reload>0&&P.rlT>0?+((P.rlT-P.reload)/P.rlT).toFixed(2):0};
+  const b=P.body,st={t:"s",p:b&&alive&&!P.dead?v3a(b.position):[0,-50,0],y:+yaw.toFixed(3),l:+leanV.toFixed(2),d:(!alive||P.dead)?1:0,v:b?+Math.hypot(b.velocity.x,b.velocity.z).toFixed(1):0,w:CW.id,iv:P.inv>0?1:0,wb:+P.wb.toFixed(2),rl:P.reload>0&&P.rlT>0?+((P.rlT-P.reload)/P.rlT).toFixed(2):0};
   if(NET.host){
     const now=performance.now();st.id=NET.id;st.rt=now;NET.st[NET.id]=st;
     netSend({t:"S",list:Object.values(NET.st).filter(x=>NET.players[x.id]&&now-x.rt<STALE_MS).map(({rt,...x})=>x),time:+timeLeft.toFixed(1)});
@@ -1727,6 +1736,7 @@ function netUpdate(dt){
     if(!r.init||g.position.distanceTo(tgt)>4){g.position.copy(tgt);r.init=true}else g.position.lerp(tgt,Math.min(1,dt*12));
     u.body.position.set(g.position.x,g.position.y+.5,g.position.z);
     g.rotation.y=r.yaw+Math.PI;u.leanT=r.lean;u.aim=0;u.fire-=dt;
+    u.inv=r.iv?1:0; // 부활 무적 (깜빡임·피해 무시)
     u.wb=(u.wb||0)+((r.wb||0)-(u.wb||0))*Math.min(1,dt*12); // 벽에 막혀 총 든 정도
     u.rl=!r.rl?0:(u.rl>r.rl||!u.rl)?r.rl:u.rl+(r.rl-u.rl)*Math.min(1,dt*12); // 장전 진행도 (부드럽게)
     animBot(g,dt,r.spd);
@@ -1805,7 +1815,8 @@ function loop(){
       const k=Math.min(1,dt*(P.ground?14:4));
       ve.x+=(vx-ve.x)*k;ve.z+=(vz-ve.z)*k;
 
-      P.cd-=dt;
+      P.cd-=dt;if(P.inv>0){P.inv=Math.max(0,P.inv-dt)}
+      {const iv=P.inv>0?Math.ceil(P.inv*10)/10:0;if(iv!==GQ.iv){GQ.iv=iv;const e=$("inv");e.style.display=iv?"block":"none";e.textContent="무적 "+iv.toFixed(1)+"초"}}
       if(P.reload>0){P.reload-=dt;if(P.reload<=0){P.ammo=CW.mag;shellM.visible=false;updAmmo()}}
       if(P.cyc>0)P.cyc-=dt;if(P.swap>0)P.swap=Math.max(0,P.swap-dt);
       if(P.fireQ>0)P.fireQ-=dt;if(P.runLock>0)P.runLock-=dt; // 마지막 발사 후 잠시 달리기 재개 막기
