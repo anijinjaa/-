@@ -82,6 +82,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     <p id="netMsg">혼자 연습 모드 · 멀티플레이는 최대 10명, 봇 없음</p>
   </div>
   <div class="go">클릭해서 시작</div>
+  <p id="ver" style="opacity:.5;font-size:12px;margin-top:10px"></p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
@@ -1388,6 +1389,7 @@ function drawMini(){
 // 방장이 방 코드를 만들면 참가자들은 방장에게 연결. 각자 자기 위치를 1초에 20번 방장에게 보내고,
 // 방장이 모두의 위치를 모아 다시 모두에게 보냄. 명중 판정은 쏜 사람이 하고, 체력·사망은 맞은 사람이 판정.
 // 점수와 남은 시간은 방장이 관리.
+const GAME_VER="2026-12-05 #5";
 const NET={mode:"solo",on:false,host:false,peer:null,conns:new Map(),hostConn:null,id:"you",players:{},remotes:new Map(),st:{},joinT:{},sendT:0,started:false};
 const MAXP=10,PCOL=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xa0b0f0,0xe0e0e0];
 const ME=()=>NET.on?NET.id:"you";
@@ -1457,7 +1459,7 @@ function hostRecv(c,m){
     if(NET.conns.size>=MAXP-1){c.send({t:"full"});setTimeout(()=>c.close(),300);return}
     const used=new Set(Object.values(NET.players).map(p=>p.c));let col=0;while(used.has(col))col++;
     NET.conns.set(pid,c);NET.joinT[pid]=performance.now();NET.players[pid]={name:String(m.name||"플레이어").slice(0,10),c:col};setNames();if(K[pid]==null)K[pid]=0;
-    c.send({t:"welcome",you:pid,players:NET.players,K,time:timeLeft,started:NET.started});
+    c.send({t:"welcome",ver:GAME_VER,you:pid,players:NET.players,K,time:timeLeft,started:NET.started});
     netSend({t:"players",players:NET.players,K},pid);board();
     netMsg("방 코드 "+$("code").value+" · "+hostCount()+"/"+MAXP+"명 접속 중");
     return;
@@ -1505,7 +1507,7 @@ function clientJoin(){
   const peer=new Peer();NET.peer=peer;
   peer.on("open",()=>{
     const c=peer.connect(PID(code),{serialization:"json"});NET.hostConn=c;
-    c.on("open",()=>c.send({t:"hello",name:nick()}));
+    c.on("open",()=>c.send({t:"hello",name:nick(),ver:GAME_VER}));
     c.on("data",clientRecv);
     c.on("close",hostLost);
   });
@@ -1519,7 +1521,7 @@ function hostLost(){
 function clientRecv(m){
   if(m.t==="welcome"){
     Object.assign(NET,{on:true,host:false,id:m.you,players:m.players});clearBots();setNames();K=m.K;timeLeft=m.time;board();
-    netMsg("연결됨 · "+Object.keys(m.players).length+"명 · '클릭해서 시작'을 누르세요");return;
+    netMsg(m.ver!==GAME_VER?"⚠ 방장과 게임 버전이 달라요 (방장 "+(m.ver||"예전 버전")+"). Ctrl+F5로 새로고침하세요":"연결됨 · "+Object.keys(m.players).length+"명 · '클릭해서 시작'을 누르세요");return;
   }
   if(m.t==="full"){netMsg("방이 가득 찼어요 (최대 "+MAXP+"명)");return}
   if(m.t==="players"){
@@ -1603,6 +1605,13 @@ setInterval(()=>{
   }
   netSendState();
 },50);
+setInterval(()=>{
+  const keep=new Set([...(NET.on?[]:bots),...remoteList()]);
+  if(NET.on&&bots.length)clearBots(); // 멀티플레이 중엔 봇이 있으면 안 됨
+  for(const c of[...scene.children])if(c.userData&&c.userData.hitboxes&&!keep.has(c)){
+    scene.remove(c);if(c.userData.body)world.remove(c.userData.body);console.warn("[ARENA] 목록에 없는 캐릭터 제거",c.userData.id);
+  }
+},1000);
 function netUpdate(dt){
   if(!NET.on)return;
   if(!playing){const ws=fmt(Math.max(0,timeLeft));if(ws!==GQ.ws){GQ.ws=ws;$("wave").textContent=ws}}
@@ -1626,6 +1635,7 @@ addEventListener("pagehide",()=>{
   try{netSend({t:NET.host?"hostbye":"bye"})}catch(e){}
   try{setTimeout(()=>NET.peer&&NET.peer.destroy(),0)}catch(e){}
 });
+$("ver").textContent="버전 "+GAME_VER;
 $("bSolo").onclick=()=>{netReset();setMode("bSolo");netMsg("혼자 연습 모드 · 봇 3명")};
 $("bHost").onclick=hostCreate;
 $("bJoin").onclick=clientJoin;
