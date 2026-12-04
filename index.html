@@ -481,7 +481,7 @@ const HOLD_SC=.85*SC,HOLD_S=V(.17,.64,.06);
 const HOLD=[{b:V(0,.08,.31),a:-.55},{b:V(0,.013,.224),a:-.55},{b:V(0,.039,.273),a:-.55},{b:V(0,.075,.255),a:-.35,s:V(.19,.72,.02)},{b:V(0,.11,.39),a:-.55,s:V(.17,.64,.02)}];
 // 장전 때 왼손이 가는 곳(탄창 끼우는 곳·약실·총구) / 장전 중 빠졌다 들어오는 부품 이름
 const MWELL=[V(0,-.09,-.19),V(0,.04,-.15),V(0,.038,-.15),V(0,.11,-.25),V(-.03,.11,0)],RLPART=["mag",null,"smag","wh",null];
-const POUCH=V(-.12,.3,.22),_rq=new THREE.Quaternion(),_re=new THREE.Euler();
+const POUCH=V(-.12,.3,.22),_rq=new THREE.Quaternion(),_re=new THREE.Euler(),_rbInv=new THREE.Matrix4();
 function holdPose(wid,lp,arms){
   const h=HOLD[wid],Q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI+h.a,0));
   const P=(h.s||HOLD_S).clone().sub(h.b.clone().multiplyScalar(HOLD_SC).applyQuaternion(Q));
@@ -609,9 +609,16 @@ function animBot(g,dt,spd){
     else if(rl<.75)t=POUCH.clone().lerp(mw,ease((rl-.55)/.2));
     else t=mw.lerp(gp,ease((rl-.75)/.25));
     const ik=ikArm(R.arms[0],t);R.arms[0].sh.quaternion.copy(ik.sh);R.arms[0].el.quaternion.copy(ik.el);
-    if(u.rlPart)u.rlPart.visible=!(rl>.3&&rl<.65);
+    if(u.rlPart){
+      // 0~0.25 손이 탄창으로 · 0.25~0.45 빈 탄창을 쥐고 허리로 · 0.45~0.55 허리에서 교체(안 보임) · 0.55~0.75 새 탄창을 쥐고 끼움 · 이후 끼워진 상태
+      // 로켓은 이미 쏴서 앞쪽 탄두가 없으므로, 허리에서 새 탄두를 꺼내 오는 것부터 보임
+      const fired=u.cw===3,follow=(rl>=.25&&rl<.45&&!fired)||(rl>=.55&&rl<.75);
+      u.rlPart.visible=rl<.45?!fired:rl>=.55;
+      if(follow)u.rlPart.position.copy(t.clone().applyMatrix4(_rbInv.copy(rb.matrix).invert()).sub(u.mwell));
+      else u.rlPart.position.set(0,0,0);
+    }
     if(u.rlBP)u.rlBP.rotation.y=-.45*k;
-  }else{if(u.rlPart)u.rlPart.visible=true;if(u.rlBP)u.rlBP.rotation.y=0}
+  }else{if(u.rlPart){u.rlPart.visible=true;u.rlPart.position.set(0,0,0)}if(u.rlBP)u.rlBP.rotation.y=0}
 }
 function respawnBot(g){
   const u=g.userData,[x,z]=randSpot(g);
@@ -1073,13 +1080,18 @@ function launchRocket(){
 }
 const grMesh=(()=>{const g=new THREE.Group(),mt=new THREE.MeshStandardMaterial({color:0xc98b45,metalness:.6,roughness:.35,flatShading:true});
   const a=new THREE.Mesh(new THREE.CylinderGeometry(.021,.021,.033,10),mt),b=new THREE.Mesh(new THREE.CylinderGeometry(.004,.016,.02,10),mt),c=new THREE.Mesh(new THREE.CylinderGeometry(.016,.021,.02,10),mt);
-  for(const[m,x]of[[a,0],[c,.026],[b,.046]]){m.rotation.z=-Math.PI/2;m.position.x=x;g.add(m)}g.scale.setScalar(1.6);return g})();
+  for(const[m,x]of[[a,0],[c,.026],[b,.046]]){m.rotation.z=-Math.PI/2;m.position.x=x;g.add(m)}
+  mt.emissive=new THREE.Color(0x6a3a10); // 어두운 곳에서도 보이게 살짝 빛남
+  g.scale.setScalar(3);return g})();
 function launchGrenade(){
   cam.updateMatrixWorld(true);
   ray.setFromCamera({x:0,y:0},cam);
   const h=ray.intersectObjects(rocketTargets(),false)[0];
   const aim=h?h.point.clone():ray.ray.origin.clone().addScaledVector(ray.ray.direction,200);
-  const start=CW.tip.getWorldPosition(V(0,0,0)),dir=aim.clone().sub(start).normalize();
+  let start=CW.tip.getWorldPosition(V(0,0,0));
+  // 안전장치: 총구 위치가 이상하면(화면 뒤쪽이거나 너무 멀면) 화면 중앙 조금 아래에서 발사
+  {const o=ray.ray.origin,f=ray.ray.direction,rel=start.clone().sub(o);if(rel.length()>2.5||rel.dot(f)<.1)start=o.clone().addScaledVector(f,.8).add(V(0,-.15,0))}
+  const dir=aim.clone().sub(start).normalize();
   const m=grMesh.clone();m.position.copy(start);m.quaternion.setFromUnitVectors(V(1,0,0),dir);scene.add(m);
   rockets.push({m,v:dir.clone().multiplyScalar(GRENADE.speed),t:0,trail:0,cfg:GRENADE});
   if(NET.on)netSend({t:"ev",k:"rk",g:1,p:v3a(start),v:v3a(dir.clone().multiplyScalar(GRENADE.speed))});
@@ -1102,7 +1114,8 @@ function updRockets(dt){
     if(r.trail<=0&&R.trail){r.trail=.015;const tail=r.m.localToWorld(V(-.15,0,0));
       puff(tail,r.v.clone().multiplyScalar(-.03),{size:.06,grow:5,life:1.4,op:.5});
       puff(tail.clone(),V(0,0,0),{size:.05,grow:1,life:.07,color:0xffb347,glow:true,op:.9})}
-    else if(r.trail<=0){r.trail=.05;puff(r.m.position.clone(),V(0,0,0),{size:.03,grow:3,life:.6,op:.3})} // 유탄: 옅은 연기만
+    else if(r.trail<=0){r.trail=.02;puff(r.m.position.clone(),r.v.clone().multiplyScalar(-.02),{size:.05,grow:4,life:.9,op:.45}) // 유탄: 가는 연기 꼬리
+      if(Math.random()<.5)puff(r.m.position.clone(),V(0,0,0),{size:.035,grow:1,life:.06,color:0xffc070,glow:true,op:.9})}
   }
 }
 function explodeRocket(p,n,R=ROCKET,vis=false){ // vis = 다른 사람이 쏜 탄의 모습만 (피해 계산은 쏜 사람이 함)
@@ -1515,7 +1528,7 @@ function makeRemote(id){
 function removeRemote(id){const r=NET.remotes.get(id);if(!r)return;scene.remove(r.g);world.remove(r.g.userData.body);NET.remotes.delete(id)}
 function setRemoteWeapon(g,w){
   const u=g.userData;w=Math.max(0,Math.min(u.holds.length-1,w|0));
-  if(u.rlPart)u.rlPart.visible=true;if(u.rlBP)u.rlBP.rotation.y=0;
+  if(u.rlPart){u.rlPart.visible=true;u.rlPart.position.set(0,0,0)}if(u.rlBP)u.rlBP.rotation.y=0;
   u.holds.forEach((c,i)=>c.visible=i===w);u.rifleB=u.holds[w];u.muzzle=u.rifleB.getObjectByName("muzzleTip");applyHold(u,u.holdPs[w],w,u.rifleB);u.cw=w;
 }
 function applyState(st){
