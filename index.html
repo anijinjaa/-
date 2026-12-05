@@ -55,6 +55,23 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #menu .net button{font:inherit;font-weight:700;padding:9px 14px;border-radius:8px;border:1px solid #3a424b;background:#1d242c;color:var(--fg);cursor:pointer}
 #menu .net button.on{border-color:var(--accent);color:var(--accent)}
 #netMsg{min-height:1.4em;color:#ffd400;margin:0}
+#helpBtn{position:absolute;top:16px;right:16px;width:44px;height:44px;border-radius:50%;border:1px solid #3a424b;background:#1d242c;color:var(--fg);font-size:22px;cursor:pointer}
+#helpBtn:hover,#helpBtn:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
+#help{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;cursor:default;z-index:5;padding:16px}
+#help[hidden]{display:none}
+#help .box{position:relative;background:#11161c;border:1px solid #2e343b;border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:20px 24px;text-align:left;line-height:1.6}
+#help h2{margin:0 0 6px;font-size:22px}#help h3{margin:16px 0 4px;font-size:15px;color:var(--accent)}
+#help p,#help li{font-size:14px;opacity:.9;margin:2px 0}#help ul{padding-left:18px;margin:4px 0}
+#help table{border-collapse:collapse;font-size:14px;width:100%}#help td{padding:4px 8px;border-bottom:1px solid #222a33;vertical-align:top}
+#help td:first-child{white-space:nowrap;color:#ffd400;width:1%}
+#helpX{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:8px;border:1px solid #3a424b;background:#1d242c;color:var(--fg);cursor:pointer;font-size:16px}
+#colorBox{position:absolute;right:0;top:50%;transform:translateY(-50%);width:auto;padding:14px 16px;border:1px solid #3a424b;border-right:none;border-radius:0;background:rgba(17,22,28,.92);cursor:default;text-align:center}
+#colorBox .t{font-weight:700;font-size:15px;margin-bottom:10px}
+#colorBox .s{font-size:12px;opacity:.6;margin-top:10px;line-height:1.5}
+#colors{display:grid;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(4,38px);gap:10px;justify-content:center} /* 가로 3 × 세로 4 */
+#colors button{width:38px;height:38px;padding:0;border-radius:0;border:2px solid transparent;cursor:pointer} /* 정사각형 */
+@media(max-width:820px){#colorBox{position:static;transform:none;margin:12px auto 0}}
+#colors button.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
 #menu .go{margin-top:20px;background:var(--accent);color:#fff;padding:12px 28px;border-radius:8px;font-weight:700}
 </style>
 </head>
@@ -75,12 +92,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 <div id="menu">
   <h1>ARENA FPS</h1>
   <p id="msg">16킬을 먼저 달성하거나, 6분 안에 가장 많이 처치하면 승리</p>
-  <p>WASD 이동 · 마우스 조준 · 클릭/Space 발사 · R 재장전 · Shift 달리기(최대 2.6초, 소총 연사 중·저격 스코프 중엔 이동 속도 감소, 샷건·저격총·로켓은 달리다 쏘면 걷기 속도로 감속) · ←→ 키로도 시점 이동 · 시점은 좌우로만 회전 · [ ] 키: 마우스 감도 조절</p>
-  <p>1 소총(연사) · 2 샷건(펌프식, 근거리 산탄) · 3 저격총(볼트식, 스코프 조준 시 한 방 처치 · 줌 없이 78) · 4 로켓(1발, 폭발 범위 피해) · 5 유탄(1발, 포물선으로 떨어짐, 폭발 범위 피해) · 저격총: Space 짧게 = 발사, 0.3초 이상 누름 = 스코프, 떼면 발사 · 우클릭 누르고 있기 = 스코프(발사는 왼클릭)</p>
-  <p>모든 부위 데미지 동일 · 소총·저격총은 멀수록 데미지 감소 · 부활 후 1.5초 무적 · 혼자 연습: 봇 3명과 데스매치 · 멀티플레이: 방 코드로 최대 10명, 봇 없음</p><p>5초 동안 피해가 없으면 체력이 0.2초마다 2씩 회복</p><p>물리엔진 적용: 봇·구조물과 실제로 충돌</p><p>픽셀 렌더링 · 저사양 최적화: 프레임에 맞춰 해상도·그림자 갱신 주기 자동 조절</p>
-  <p>무게: 3 저격총 이동·달리기 속도 90%, 스태미나 소모 1.3배 · 4 로켓·5 유탄 이동·달리기 속도 82%, 스태미나 소모 1.5배</p>
-  <p>Q/E 누르고 있는 동안 상체 기울이기 · 기울인 채 이동 가능, 달리기 불가</p>
-  <p>피 흔적은 4초, 탄 자국은 2.6초 뒤 서서히 사라짐</p>
+  <p style="opacity:.7;font-size:14px">오른쪽 위 ⓘ 를 누르면 조작법·무기·규칙을 볼 수 있어요</p>
   <div class="net">
     <div class="r"><input id="nick" placeholder="닉네임" maxlength="10"></div>
     <div class="r"><button id="bSolo" class="on">혼자 연습 (봇 3명)</button><button id="bHost">방 만들기</button></div>
@@ -89,6 +101,43 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   </div>
   <div class="go">클릭해서 시작</div>
   <p id="ver" style="opacity:.5;font-size:12px;margin-top:10px"></p>
+  <div id="colorBox"><div class="t">캐릭터 색</div><div id="colors"></div><div class="s">다른 사람 화면의 내 캐릭터와<br>내 1인칭 팔에 적용</div></div>
+  <button id="helpBtn" title="설명 보기" aria-label="설명 보기">ⓘ</button>
+  <div id="help" hidden>
+    <div class="box">
+      <button id="helpX" aria-label="닫기">✕</button>
+      <h2>ARENA FPS 설명</h2>
+      <h3>목표</h3>
+      <p>16킬을 먼저 달성하거나, 6분이 끝났을 때 가장 많이 처치한 사람이 승리해요.</p>
+      <h3>조작</h3>
+      <table>
+        <tr><td>WASD</td><td>이동</td></tr><tr><td>마우스 · ←→</td><td>시점 좌우 회전 (위아래는 고정)</td></tr>
+        <tr><td>클릭 · Space</td><td>발사</td></tr><tr><td>R</td><td>재장전</td></tr>
+        <tr><td>Shift</td><td>달리기 (최대 2.6초, 쏘거나 조준하면 걷기 속도로 감속)</td></tr>
+        <tr><td>Q / E</td><td>누르고 있는 동안 상체 기울이기 (기울인 채 이동 가능, 달리기 불가, 좌우 전환은 0.36초 대기)</td></tr>
+        <tr><td>1 ~ 5</td><td>무기 교체</td></tr><tr><td>[ ]</td><td>마우스 감도 조절</td></tr>
+        <tr><td>ESC</td><td>일시정지 (멀티플레이에선 캐릭터가 그 자리에 남음)</td></tr>
+      </table>
+      <h3>무기</h3>
+      <table>
+        <tr><td>1 소총</td><td>12발 연사 · 23 (15m부터 줄어 60m에서 14)</td></tr>
+        <tr><td>2 샷건</td><td>6발 · 산탄 8알, 한 알 20 / 12 / 5 (거리별) · 한 발씩 장전</td></tr>
+        <tr><td>3 저격총</td><td>3발 · 스코프 100(40m부터 85), 줌 없이 78(40m부터 66) · Space 0.3초 이상 누르거나 우클릭으로 스코프 · 무거움</td></tr>
+        <tr><td>4 로켓</td><td>1발 · 초속 50m, 포물선 · 폭발 1.5m 안 즉사, 6m까지 70→0 · 무거움</td></tr>
+        <tr><td>5 유탄</td><td>1발 · 로켓과 같은 탄속·폭발 피해 · 총열을 열어 장전 · 무거움</td></tr>
+      </table>
+      <h3>규칙</h3>
+      <ul>
+        <li>모든 부위 데미지 동일 · 봇·플레이어 체력 100</li>
+        <li>부활 후 1.5초 무적 (무적일 때 맞으면 방향만 표시)</li>
+        <li>5초 동안 피해가 없으면 0.2초마다 체력 2씩 회복</li>
+        <li>벽에 붙으면 총이 들려서 쏠 수 없어요</li>
+        <li>피 흔적은 4초, 탄 자국은 2.6초 뒤 서서히 사라짐</li>
+      </ul>
+      <h3>멀티플레이</h3>
+      <p>방장이 '방 만들기'로 방 코드를 받아 친구에게 알려 주고, 친구는 코드를 넣고 '방 참가'. 최대 10명, 봇 없음. 고른 캐릭터 색은 다른 사람 화면의 내 캐릭터와 내 1인칭 팔에 적용돼요.</p>
+    </div>
+  </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
@@ -586,7 +635,7 @@ function makeBot(id,opt){
     u.holds=WTPL.map(t=>{const c=t.clone();c.traverse(o=>{o.visible=o.name!=="stockBlack";if(o.isMesh)o.castShadow=true});
       c.position.copy(MM_P);c.quaternion.copy(MM_Q);c.scale.copy(MM_S);c.visible=false;spine.add(c);return c});
     u.holdPs=WEAPONS.map((w,i)=>holdPose(i,leftGripOf(w),arms));setRemoteWeapon(g,0);
-    g.add(nameTag(opt.name,opt.color));scene.add(g);return g;
+    scene.add(g);return g; // 게임 화면에는 닉네임(이름표)을 표시하지 않음
   }
   scene.add(g);bots.push(g);respawnBot(g);
 }
@@ -1273,7 +1322,7 @@ function explodeRocket(p,n,R=ROCKET,vis=false,hitObj=null){ // vis = 다른 사�
 // ---- 시체 = 래그돌: 머리·가슴·골반·위팔·아래팔·허벅지·종아리 11조각을 관절로 이은 물리 몸체 ----
 // 죽는 순간의 자세에서 시작해 그다음은 전부 물리 엔진이 움직임 → 관절이 굳지 않고 끝까지 축 늘어져 흔들리며 쓰러짐.
 // 맵(바닥·벽·상자)과만 부딪힘(플레이어·봇 길을 막지 않음). 4초 뒤 빠르게 가라앉아 사라짐
-const corpses=[],CORPSE_LIFE=4,CORPSE_SINK=1.2,CORPSE_MAX=10;
+const corpses=[],CORPSE_LIFE=4,CORPSE_SINK=1.6,CORPSE_MAX=10;
 function cloneVisual(g){ // userData(순환 참조)를 잠시 비우고 복제
   const saved=[];g.traverse(o=>{saved.push([o,o.userData]);o.userData={}});
   let c;try{c=g.clone()}finally{saved.forEach(([o,d])=>o.userData=d)}
@@ -1286,8 +1335,11 @@ function spawnCorpse(g,from,dmg,blast=false){
   g.updateMatrixWorld(true);
   const m1=u.mats[0].clone(),m2=u.mats[1].clone();for(const m of[m1,m2]){m.transparent=false;m.opacity=1;m.emissive.setHex(0)}
   const dir=V(g.position.x-from.x,0,g.position.z-from.z);if(dir.lengthSq()<1e-4)dir.set(Math.random()-.5,0,Math.random()-.5);dir.normalize();
-  const big=dmg>=60||blast,sp=(big?6:2.6)+Math.random()*1.2,vy=big?4.5:1.2;
+  const big=dmg>=60||blast,snipe=big&&!blast,sk=snipe?2/3:1; // 저격으로 날아갈 때는 폭발보다 1/3 약하게
+  const sp=((big?6:2.6)+Math.random()*1.2)*sk,vy=(big?4.5:1.2)*sk;
   const parts=[],joints=[],rnd=(a,b)=>a+Math.random()*(b-a);
+  let head,chest,pelvis,gun=null;const gunMats=[]; // 안전장치(try) 바깥에서도 쓰므로 여기서 선언
+  try{
   // 조각 하나: A(위쪽 관절)→B(아래쪽 끝). 몸체의 +Y가 B→A 방향
   function seg(A,B,hx,hz,mass,mat,round){
     const len=Math.max(.06,A.distanceTo(B)),mid=A.clone().add(B).multiplyScalar(.5),q=new THREE.Quaternion().setFromUnitVectors(UP,A.clone().sub(B).normalize());
@@ -1316,9 +1368,9 @@ function spawnCorpse(g,from,dmg,blast=false){
   }
   const L=R_.legs,Ar=R_.arms;
   const waist=_wp(R_.spine),neckB=_wp(R_.neck),headC=_wp(R_.neck,0,.19,0),hipMid=_wp(R_.hipsG,0,-.1,0);
-  const pelvis=seg(waist,hipMid,.17,.12,12,m2,true);
-  const chest=seg(neckB,waist,.21,.13,18,m1,true);
-  const head=ball(headC,.2,5);
+  pelvis=seg(waist,hipMid,.17,.12,12,m2,true);
+  chest=seg(neckB,waist,.21,.13,18,m1,true);
+  head=ball(headC,.2,5);
   joint(chest,pelvis,waist,.8,.5);joint(head,chest,neckB,.9,.7);
   for(const a of Ar){
     const sh=_wp(a.sh),el=_wp(a.el),hd=_wp(a.el,0,-.29,0);
@@ -1331,10 +1383,9 @@ function spawnCorpse(g,from,dmg,blast=false){
     joint(up,pelvis,hp,1.7,.6);joint(lo,up,kn,2.1,.3);
   }
   // 넘어지는 회전: 날아가는 쪽으로 상체가 먼저 넘어가게
-  const ax=V(0,1,0).cross(dir).normalize(),tw=big?5:2.5;
+  const ax=V(0,1,0).cross(dir).normalize(),tw=(big?5:2.5)*sk;
   chest.body.angularVelocity.set(ax.x*tw,0,ax.z*tw);head.body.angularVelocity.set(ax.x*tw,0,ax.z*tw);
   // 총: 손에서 놓쳐 따로 떨어짐
-  let gun=null;const gunMats=[];
   if(u.rifleB){
     const gc=cloneVisual(u.rifleB);gc.visible=true;gc.traverse(o=>{if(o.isMesh){o.castShadow=true;o.material=o.material.clone();gunMats.push(o.material)}}); // 사라질 때 투명해지도록 재질 복제
     u.rifleB.updateMatrixWorld(true);u.rifleB.matrixWorld.decompose(gc.position,gc.quaternion,gc.scale);scene.add(gc);
@@ -1344,16 +1395,39 @@ function spawnCorpse(g,from,dmg,blast=false){
     gb.velocity.set(dir.x*sp*.5+rnd(-1,1),rnd(.5,2),dir.z*sp*.5+rnd(-1,1));gb.angularVelocity.set(rnd(-4,4),rnd(-4,4),rnd(-4,4));
     world.addBody(gb);gun={body:gb,mesh:gc};parts.push(gun);
   }
-  const k={parts,joints,gun,mats:[m1,m2,...gunMats],t:0,splat:0,nsplat:0};
-  if(blast)for(const p of parts){if(p===gun)continue;
+  }catch(err){ // 실패: 지금까지 만든 몸 조각·관절·물리 몸체를 모두 지움 (그 자리에 굳은 조각이 남지 않게)
+    joints.forEach(c=>world.removeConstraint(c));parts.forEach(p=>{scene.remove(p.mesh);if(p.body.world)world.remove(p.body)});
+    console.warn("[ARENA] 래그돌 생성 실패",err);return;
+  }
+  const k={parts,joints,gun,mats:[m1,m2,...gunMats],t:0,splat:0,nsplat:0,hsplat:0,nhead:0,tsplat:0,ntorso:0};
+  // 부딪힌 곳에 피: 폭발 또는 저격처럼 큰 피해(60 이상)로 날아간 시체. 머리가 부딪히면 더 많이
+  const hitRay=(o,d)=>{ray.set(o,d);ray.far=.8;const h=ray.intersectObjects(surf(),false)[0];ray.far=Infinity;return h};
+  if(blast||dmg>=60)for(const p of parts){if(p===gun)continue;
+    // 부위별: 머리 > 몸통(가슴·골반) > 팔다리 순으로 약하게 부딪혀도 피가 많이
+    const P_=p===head?{min:1.5,mul:1.6,cap:1.8,extra:3,max:6,gap:.05,cnt:"nhead",last:"hsplat"}
+      :(p===chest||p===pelvis)?{min:2,mul:1.3,cap:1.6,extra:2,max:6,gap:.06,cnt:"ntorso",last:"tsplat"}
+      :{min:2.5,mul:1,cap:1.4,extra:0,max:12,gap:.07,cnt:"nsplat",last:"splat"};
     p.body.addEventListener("collide",e=>{
-      if(k.sunk||k.nsplat>=12||k.t-k.splat<.07)return;
-      const c=e.contact,v=Math.abs(c.getImpactVelocityAlongNormal());if(v<2.5)return; // 세게 부딪힐 때만
+      if(k.sunk||k[P_.cnt]>=P_.max||k.t-k[P_.last]<P_.gap)return;
+      const c=e.contact,v=Math.abs(c.getImpactVelocityAlongNormal());
+      const me0=c.bi===p.body,ny=me0?-c.ni.y:c.ni.y;                                          // 위를 향한 면(바닥·윗면)에 부딪힘
+      if(v<P_.min*(ny>.7?.7:1))return; // 세게 부딪힐 때만 (바닥은 떨어지는 속도가 작아서 기준을 조금 낮춤)
       const me=c.bi===p.body,bp=me?c.bi.position:c.bj.position,r=me?c.ri:c.rj;
       const pt=V(bp.x+r.x,bp.y+r.y,bp.z+r.z),nn=me?V(-c.ni.x,-c.ni.y,-c.ni.z):V(c.ni.x,c.ni.y,c.ni.z); // 부딪힌 면에서 바깥쪽
-      ray.set(pt.clone().addScaledVector(nn,.3),nn.clone().negate());ray.far=.8;const h=ray.intersectObjects(surf(),false)[0];ray.far=Infinity;
-      if(!h)return;k.splat=k.t;k.nsplat++;
-      stamp(h.point,nrmOf(h),{t:BLOOD[Math.random()*3|0],size:Math.min(1.1,.35+v*.06),k:DECAL.blood,clip:h.object});
+      const h=hitRay(pt.clone().addScaledVector(nn,.3),nn.clone().negate());
+      if(!h)return;
+      k[P_.last]=k.t;k[P_.cnt]++;
+      const fn=nrmOf(h),sz=Math.min(P_.cap,(.5+v*.08)*P_.mul);
+      stamp(h.point,fn,{t:BLOOD[Math.random()*3|0],size:sz,k:DECAL.blood,clip:h.object});
+      // 구석(벽과 벽·벽과 바닥이 만나는 곳)에 비스듬히 부딪히면 다른 쪽 면에도 칠함
+      const a=[Math.abs(nn.x),Math.abs(nn.y),Math.abs(nn.z)],fa=[Math.abs(fn.x),Math.abs(fn.y),Math.abs(fn.z)].indexOf(Math.max(Math.abs(fn.x),Math.abs(fn.y),Math.abs(fn.z)));
+      let ax=-1,best=.3;a.forEach((x,i)=>{if(i!==fa&&x>best){best=x;ax=i}});
+      if(ax>=0){const d=V(0,0,0);d.setComponent(ax,-Math.sign(nn.getComponent(ax)));const h2=hitRay(pt.clone().addScaledVector(d,-.3),d);
+        if(h2&&h2.object!==h.object)stamp(h2.point,nrmOf(h2),{t:BLOOD[Math.random()*3|0],size:sz*.85,k:DECAL.blood,clip:h2.object})}
+      // 머리·몸통: 주변으로 튄 작은 핏자국 몇 개 더 (머리 3개, 몸통 2개)
+      if(P_.extra){const U=(Math.abs(fn.y)<.9?V(0,1,0):V(1,0,0)).cross(fn).normalize(),W=fn.clone().cross(U);
+        for(let n=0;n<P_.extra;n++){const an=Math.random()*6.28,dd=.3+Math.random()*.5,q=h.point.clone().addScaledVector(U,Math.cos(an)*dd).addScaledVector(W,Math.sin(an)*dd);
+          const h3=hitRay(q.addScaledVector(fn,.3),fn.clone().negate());if(h3)stamp(h3.point,nrmOf(h3),{t:BLOOD[Math.random()*3|0],size:.25+Math.random()*.25,k:DECAL.blood,clip:h3.object})}}
     });
   }
   corpses.push(k);
@@ -1369,9 +1443,13 @@ function updCorpses(dt){
     const k=corpses[i];k.t+=dt;
     if(k.t<=CORPSE_LIFE)for(const p of k.parts){p.mesh.position.copy(p.body.position);p.mesh.quaternion.copy(p.body.quaternion)}
     else{
-      if(!k.sunk){k.sunk=true;k.joints.forEach(c=>world.removeConstraint(c));k.joints.length=0;k.parts.forEach(p=>{if(p.body.world)world.remove(p.body)})}
-      const a=Math.min(1,(k.t-CORPSE_LIFE)/CORPSE_SINK);
-      for(const p of k.parts)p.mesh.position.y-=dt*.7;                                        // 천천히 바닥으로 꺼지면서
+      if(!k.sunk){k.sunk=true;k.joints.forEach(c=>world.removeConstraint(c));k.joints.length=0;
+        k.parts.forEach(p=>{if(p.body.world)world.remove(p.body);p.y0=p.mesh.position.y;p.s0=p.mesh.scale.clone()})} // 꺼지기 시작할 때 위치·크기 기억
+      const a=Math.min(1,(k.t-CORPSE_LIFE)/CORPSE_SINK),e=a*a*(3-2*a); // 부드럽게
+      for(const p of k.parts){
+        p.mesh.scale.copy(p.s0).multiplyScalar(1-.85*e);                                       // 점점 작아지면서
+        p.mesh.position.y=p.y0*(1-e)+(-.15)*e;                                                  // 바닥 쪽으로 내려가 바닥 아래로 꺼짐
+      }
       for(const m of k.mats){if(!m.transparent){m.transparent=true;m.depthWrite=false;m.needsUpdate=true}m.opacity=1-a} // 점점 투명해짐
       if(k.t>CORPSE_LIFE+CORPSE_SINK){killCorpse(k);corpses.splice(i,1)}
     }
@@ -1466,7 +1544,7 @@ function start(){
 // 입력
 const menu=$("menu");
 menu.addEventListener("click",e=>{
-  if(e.target.closest(".net"))return;
+  if(e.target.closest(".net,#helpBtn,#help,#colorBox"))return;
   if(NET.mode!=="solo"&&!NET.on){netMsg(NET.mode==="host"?"방을 만드는 중이에요. 방 코드가 나오면 시작하세요":"아직 연결 중이에요. '연결됨'이 뜨면 시작하세요");return} // 연결 전엔 시작 안 함
   const c=ren.domElement; // 마우스 가속(OS 포인터 가속)을 끄는 raw 입력 요청, 미지원이면 일반 방식
   try{const r=c.requestPointerLock({unadjustedMovement:true});if(r&&r.catch)r.catch(()=>c.requestPointerLock())}catch(e){c.requestPointerLock()}
@@ -1628,7 +1706,7 @@ function drawMini(){
 // 방장이 방 코드를 만들면 참가자들은 방장에게 연결. 각자 자기 위치를 1초에 20번 방장에게 보내고,
 // 방장이 모두의 위치를 모아 다시 모두에게 보냄. 명중 판정은 쏜 사람이 하고, 체력·사망은 맞은 사람이 판정.
 // 점수와 남은 시간은 방장이 관리.
-const GAME_VER="2026-12-05 #19";
+const GAME_VER="2026-12-06 #5";
 const NET={mode:"solo",on:false,host:false,peer:null,conns:new Map(),hostConn:null,id:"you",players:{},remotes:new Map(),st:{},joinT:{},sendT:0,started:false};
 const MAXP=10,PCOL=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xa0b0f0,0xe0e0e0];
 const ME=()=>NET.on?NET.id:"you";
@@ -1681,7 +1759,7 @@ function hostCreate(){
   netReset();setMode("bHost");const code=code6();netMsg("방 만드는 중…");
   const peer=new Peer(PID(code));NET.peer=peer;
   peer.on("open",id=>{
-    Object.assign(NET,{on:true,host:true,id});NET.players={[id]:{name:nick(),c:0}};setNames();K={[id]:0};timeLeft=360;board();
+    Object.assign(NET,{on:true,host:true,id});NET.players={[id]:{name:nick(),c:0,col:myCol}};setNames();K={[id]:0};timeLeft=360;board();
     $("code").value=code;netMsg("방 코드 "+code+" · 친구에게 알려 주고 '클릭해서 시작'을 누르세요 (1/"+MAXP+"명)");
   });
   peer.on("connection",c=>{
@@ -1697,7 +1775,7 @@ function hostRecv(c,m){
   if(m.t==="hello"){
     if(NET.conns.size>=MAXP-1){c.send({t:"full"});setTimeout(()=>c.close(),300);return}
     const used=new Set(Object.values(NET.players).map(p=>p.c));let col=0;while(used.has(col))col++;
-    NET.conns.set(pid,c);NET.joinT[pid]=performance.now();NET.players[pid]={name:String(m.name||"플레이어").slice(0,10),c:col};setNames();if(K[pid]==null)K[pid]=0;
+    NET.conns.set(pid,c);NET.joinT[pid]=performance.now();NET.players[pid]={name:String(m.name||"플레이어").slice(0,10),c:col,col:okCol(m.col)?m.col:PCOL[col%PCOL.length]};setNames();if(K[pid]==null)K[pid]=0;
     c.send({t:"welcome",ver:GAME_VER,you:pid,players:NET.players,K,time:timeLeft,started:NET.started});
     netSend({t:"players",players:NET.players,K},pid);board();
     netMsg("방 코드 "+$("code").value+" · "+hostCount()+"/"+MAXP+"명 접속 중");
@@ -1713,6 +1791,7 @@ function hostRecv(c,m){
   }
   if(m.t==="died"){hostKill(m.by,pid,+m.s||23,m.w|0);return}
   if(m.t==="bye"){hostLeave(pid);return}
+  if(m.t==="col"&&okCol(m.col)){NET.players[pid].col=m.col;recolorRemote(pid);netSend({t:"players",players:NET.players,K});return} // 색 바꿈
 }
 // 나간 플레이어: 모두의 화면에서 그 자리에 쓰러지는 효과를 보여 주고 게임에서 제거
 function hostLeave(pid){
@@ -1746,7 +1825,7 @@ function clientJoin(){
   const peer=new Peer();NET.peer=peer;
   peer.on("open",()=>{
     const c=peer.connect(PID(code),{serialization:"json"});NET.hostConn=c;
-    c.on("open",()=>c.send({t:"hello",name:nick(),ver:GAME_VER}));
+    c.on("open",()=>c.send({t:"hello",name:nick(),ver:GAME_VER,col:myCol}));
     c.on("data",clientRecv);
     c.on("close",hostLost);
   });
@@ -1763,7 +1842,7 @@ function clientRecv(m){
     netMsg(m.ver!==GAME_VER?"⚠ 방장과 게임 버전이 달라요 (방장 "+(m.ver||"예전 버전")+"). Ctrl+F5로 새로고침하세요":"연결됨 · "+Object.keys(m.players).length+"명 · '클릭해서 시작'을 누르세요");return;
   }
   if(m.t==="full"){netMsg("방이 가득 찼어요 (최대 "+MAXP+"명)");return}
-  if(m.t==="players"){
+  if(m.t==="players"){setTimeout(()=>{for(const id of NET.remotes.keys())recolorRemote(id)},0);
     NET.players=m.players;setNames();K=m.K;
     for(const id of[...NET.remotes.keys()])if(!NET.players[id])removeRemote(id);board();return;
   }
@@ -1780,7 +1859,8 @@ function clientRecv(m){
 // ---- 공통: 받은 정보 반영 ----
 function makeRemote(id){
   const pl=NET.players[id]||{name:"?",c:0};if(!pl.name)pl.name="?";
-  const g=makeBot(id,{pid:id,color:PCOL[pl.c%PCOL.length],name:pl.name});
+  const col=okCol(pl.col)?pl.col:PCOL[(pl.c||0)%PCOL.length];
+  const g=makeBot(id,{pid:id,color:col,name:pl.name});g.userData.col=col;
   const r={g,tp:V(0,-50,0),yaw:0,lean:0,dead:true,spd:0,init:false,last:0};NET.remotes.set(id,r);return r;
 }
 function removeRemote(id){const r=NET.remotes.get(id);if(!r)return;scene.remove(r.g);world.remove(r.g.userData.body);NET.remotes.delete(id)}
@@ -1878,6 +1958,27 @@ addEventListener("pagehide",()=>{
   try{setTimeout(()=>NET.peer&&NET.peer.destroy(),0)}catch(e){}
 });
 $("ver").textContent="버전 "+GAME_VER;
+// ---- 캐릭터 색: 시작 화면에서 고름 (다른 사람 화면의 내 캐릭터·이름표, 내 1인칭 팔·손) ----
+const MYCOLS=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xd9534f,0xf0883e,0x4f7cd9,0x3a3f47];
+let myCol=0xcfcfee;try{const v=parseInt(localStorage.getItem("col"));if(MYCOLS.includes(v))myCol=v}catch(e){}
+const okCol=v=>Number.isInteger(v)&&v>=0&&v<=0xffffff;
+function applyMyCol(){hM.color.setHex(myCol);document.querySelectorAll("#colors button").forEach(b=>b.classList.toggle("on",+b.dataset.c===myCol))}
+$("colors").innerHTML=MYCOLS.map(c=>`<button data-c="${c}" style="background:#${c.toString(16).padStart(6,"0")}" aria-label="색 선택"></button>`).join("");
+$("colors").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  myCol=+b.dataset.c;try{localStorage.setItem("col",myCol)}catch(e){}applyMyCol();
+  if(NET.on){if(NET.host){NET.players[NET.id].col=myCol;netSend({t:"players",players:NET.players,K})}else netSend({t:"col",col:myCol})}
+});
+applyMyCol();
+// 원격 플레이어 색이 바뀌면 다시 칠하기 (몸·이름표)
+function recolorRemote(id){
+  const r=NET.remotes.get(id),pl=NET.players[id];if(!r||!pl)return;
+  const col=okCol(pl.col)?pl.col:PCOL[(pl.c||0)%PCOL.length],u=r.g.userData;if(u.col===col)return;u.col=col;
+  u.mats[0].color.setHex(col);u.mats[1].color.setHex(col).multiplyScalar(.82);
+}
+$("helpBtn").onclick=e=>{e.stopPropagation();$("help").hidden=false;$("helpX").focus()};
+$("helpX").onclick=e=>{e.stopPropagation();$("help").hidden=true;$("helpBtn").focus()};
+$("help").addEventListener("click",e=>{e.stopPropagation();if(e.target.id==="help")$("help").hidden=true}); // 바깥 클릭 시 닫기
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("help").hidden)$("help").hidden=true});
 $("bSolo").onclick=()=>{netReset();setMode("bSolo");netMsg("혼자 연습 모드 · 봇 3명")};
 $("bHost").onclick=hostCreate;
 $("bJoin").onclick=clientJoin;
@@ -1897,6 +1998,7 @@ function loop(){
       GQ.shadowEvery=fps<30?3:(fps<50||LOWEND)?2:1;
     }
   }
+  if(!playing)try{animGun(0)}catch(e){} // 시작 화면에서도 왼팔 위치 계산 (안 하면 팔 마디가 기본 길이로 길게 보임)
   if(playing){
     gt+=dt;
     if(!NET.on)timeLeft-=dt; // 멀티플레이: 시간은 방장이 관리
