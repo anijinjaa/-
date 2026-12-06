@@ -760,8 +760,10 @@ const BLEED={time:.3,every:.06}; // 피격 후 0.3초 동안 출혈
 const plG=new THREE.PlaneGeometry(1,1),decals=[];
 function texC(draw){const c=document.createElement("canvas");c.width=c.height=128;draw(c.getContext("2d"));return new THREE.CanvasTexture(c)}
 const holeT=texC(x=>{const g=x.createRadialGradient(64,64,4,64,64,60);g.addColorStop(0,"rgba(10,10,10,.95)");g.addColorStop(.35,"rgba(20,20,20,.8)");g.addColorStop(.7,"rgba(0,0,0,.25)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,128,128)});
-const red=()=>`rgba(${105+Math.random()*45|0},0,0,${(.75+Math.random()*.25).toFixed(2)})`;
+// 피 색: 가운데는 검붉은색, 바깥으로 퍼질수록 밝은 빨강 (위치에 따라 색이 정해지는 방사형 그라데이션)
+const bloodGrad=(x,R=62)=>{const g=x.createRadialGradient(64,64,0,64,64,R);g.addColorStop(0,"rgba(30,0,0,.98)");g.addColorStop(.35,"rgba(62,0,0,.97)");g.addColorStop(.7,"rgba(120,6,6,.96)");g.addColorStop(1,"rgba(175,16,12,.94)");return g};
 function splatTex(){return texC(x=>{
+  const red=()=>bloodGrad(x);
   for(let i=0;i<5;i++){x.fillStyle=red();x.beginPath();x.arc(64+(Math.random()-.5)*20,64+(Math.random()-.5)*20,10+Math.random()*12,0,7);x.fill()}
   for(let i=0;i<40;i++){const a=Math.random()*6.28,r=14+Math.random()**1.5*36,s=Math.max(1.2,(1-r/52)*9*Math.random()+1);
     x.fillStyle=red();x.beginPath();x.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,s,0,7);x.fill()}
@@ -769,7 +771,7 @@ function splatTex(){return texC(x=>{
   for(let i=0;i<5;i++){const a=Math.random()*6.28,r=20+Math.random()*25;x.lineWidth=2+Math.random()*3;x.beginPath();x.moveTo(64+Math.cos(a)*10,64+Math.sin(a)*10);x.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);x.stroke()}
 })}
 const BLOOD=[splatTex(),splatTex(),splatTex()];
-const poolT=texC(x=>{x.fillStyle="rgba(100,0,0,.9)";
+const poolT=texC(x=>{x.fillStyle=bloodGrad(x,60);
   for(let i=0;i<9;i++){const a=Math.random()*6.28,r=Math.random()*22;x.beginPath();x.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,16+Math.random()*16,0,7);x.fill()}
   for(let i=0;i<14;i++){const a=Math.random()*6.28,r=40+Math.random()*16;x.beginPath();x.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,1.5+Math.random()*3,0,7);x.fill()}});
 // 맞은 구조물의 범위(조금 여유를 둔 상자)를 6개의 잘라내기 면으로: 이 밖으로 나간 데칼 부분은 그리지 않음
@@ -810,6 +812,9 @@ function paintGeo(p,n,size){
       const lo1=Math.max(b.min.getComponent(a1)-E,R0.min.getComponent(a1)),hi1=Math.min(b.max.getComponent(a1)+E,R0.max.getComponent(a1));
       const lo2=Math.max(b.min.getComponent(a2)-E,R0.min.getComponent(a2)),hi2=Math.min(b.max.getComponent(a2)+E,R0.max.getComponent(a2));
       if(lo1>=hi1||lo2>=hi2)continue;
+      if(hi1-lo1<.03||hi2-lo2<.03)continue;                                 // 너무 가는 조각(선처럼 보임)은 생략
+      {const c=V(0,0,0).setComponent(a,pl+sg*.02).setComponent(a1,(lo1+hi1)/2).setComponent(a2,(lo2+hi2)/2); // 면 바로 바깥 한 점
+       if(getStaticBoxes().some(o=>o!==b&&o.containsPoint(c)))continue}     // 그 점이 다른 구조물 안이면 가려진 면
       const base=pos.length/3;
       for(const[c1,c2]of[[lo1,lo2],[hi1,lo2],[hi1,hi2],[lo1,hi2]]){
         q.set(0,0,0).setComponent(a,pl).setComponent(a1,c1).setComponent(a2,c2);
@@ -827,7 +832,7 @@ function paintGeo(p,n,size){
   return g;
 }
 function stamp(p,n,o){
-  const mt=new THREE.MeshBasicMaterial({map:o.t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,side:THREE.DoubleSide,opacity:o.op||1});
+  const mt=new THREE.MeshBasicMaterial({map:o.t,transparent:true,toneMapped:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,side:THREE.DoubleSide,opacity:o.op||1});
   let m,geo=null;
   const still=o.clip&&!o.parent&&!o.bot&&!(o.clip.userData&&o.clip.userData.body); // 고정 구조물·바닥이면 칠하기 방식
   if(still&&(geo=paintGeo(p,n,o.size))){m=new THREE.Mesh(geo,mt);m.position.copy(p);m.scale.setScalar(o.grow?.15:1);scene.add(m)}
@@ -866,7 +871,9 @@ function bloodAt(p,dir){
   spray(p,dir);
   for(let i=0;i<4;i++)drip(p,new THREE.Vector3((Math.random()-.5)*1.5+dir.x*1.5,Math.random()*1.2,(Math.random()-.5)*1.5+dir.z*1.5),.2+Math.random()*.25);
 }
-function pool(x,y,z,size){stamp(V(x,y,z),UP,{t:poolT,size,k:DECAL.blood,grow:1,op:.95,clip:floor})}
+// 피 웅덩이: 공중에서 죽어도 그 아래 실제 바닥(또는 구조물 윗면)을 찾아 거기에 고임. 아래에 아무것도 없으면 안 그림
+function pool(x,y,z,size){ray.set(V(x,y+.6,z),DOWN);ray.far=12;const h=ray.intersectObjects(surf(),false)[0];ray.far=Infinity;if(!h)return;
+  stamp(h.point,nrmOf(h),{t:poolT,size,k:DECAL.blood,grow:1,op:.95,clip:h.object})}
 function clearBotDecals(g){for(let i=decals.length-1;i>=0;i--)if(decals[i].bot===g){killDecal(decals[i]);decals.splice(i,1)}}
 // 플레이어 피격 시 화면 가장자리에 번지는 피
 function screenBlood(){
@@ -1300,7 +1307,6 @@ function explodeRocket(p,n,R=ROCKET,vis=false,hitObj=null){ // vis = 다른 사�
   burst(p,0,24,n);
   for(let i=0;i<18;i++)puff(p.clone(),V((Math.random()-.5)*12,Math.random()*8,(Math.random()-.5)*12),{size:.3,grow:2.5,life:.45+Math.random()*.35,color:i%3?0xff8a2a:0xffd060,glow:true,op:.95});
   for(let i=0;i<14;i++)puff(p.clone(),V((Math.random()-.5)*7,Math.random()*5,(Math.random()-.5)*7),{size:.45,grow:3.5,life:1.8+Math.random()*1.2,color:0x4a4846,op:.75});
-  if(n)stamp(p,n,{t:holeT,size:2.4,k:DECAL.hole,clip:hitObj});
   boomL.position.copy(p);boomL.intensity=10;clearTimeout(boomL.t);boomL.t=setTimeout(()=>boomL.intensity=0,120);
   beep(80,.9,"sawtooth",.25);beep(45,1.2,"triangle",.2);
   // 범위 데미지
@@ -1706,7 +1712,7 @@ function drawMini(){
 // 방장이 방 코드를 만들면 참가자들은 방장에게 연결. 각자 자기 위치를 1초에 20번 방장에게 보내고,
 // 방장이 모두의 위치를 모아 다시 모두에게 보냄. 명중 판정은 쏜 사람이 하고, 체력·사망은 맞은 사람이 판정.
 // 점수와 남은 시간은 방장이 관리.
-const GAME_VER="2026-12-06 #5";
+const GAME_VER="2026-12-06 #8";
 const NET={mode:"solo",on:false,host:false,peer:null,conns:new Map(),hostConn:null,id:"you",players:{},remotes:new Map(),st:{},joinT:{},sendT:0,started:false};
 const MAXP=10,PCOL=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xa0b0f0,0xe0e0e0];
 const ME=()=>NET.on?NET.id:"you";
