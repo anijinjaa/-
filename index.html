@@ -724,7 +724,7 @@ function animBot(g,dt,spd){
 function respawnBot(g){
   const u=g.userData,[x,z]=randSpot(g);
   if(u.dead)world.addBody(u.body);
-  u.body.position.set(x,.6,z);u.body.velocity.set(0,0,0);u.hp=100;u.hits=0;u.dead=false;u.inv=SPAWN_INV;u.ammo=12;u.rlT=0;u.rl=0;u.bleed=0;u.lean=u.leanT=0;u.peek=0;g.visible=true;
+  u.body.position.set(x,.6,z);u.body.velocity.set(0,0,0);u.hp=100;u.hits=0;u.wounds=[];u.dead=false;u.inv=SPAWN_INV;u.ammo=12;u.rlT=0;u.rl=0;u.bleed=0;u.lean=u.leanT=0;u.peek=0;g.visible=true;
 }
 
 function beep(f,d,t="square",v=.08){
@@ -764,18 +764,38 @@ function texC(draw){const c=document.createElement("canvas");c.width=c.height=12
 const holeT=texC(x=>{const g=x.createRadialGradient(64,64,4,64,64,60);g.addColorStop(0,"rgba(10,10,10,.95)");g.addColorStop(.35,"rgba(20,20,20,.8)");g.addColorStop(.7,"rgba(0,0,0,.25)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,128,128)});
 // 피 색: 가운데는 검붉은색, 바깥으로 퍼질수록 밝은 빨강 (위치에 따라 색이 정해지는 방사형 그라데이션)
 const bloodGrad=(x,R=62)=>{const g=x.createRadialGradient(64,64,0,64,64,R);g.addColorStop(0,"rgba(30,0,0,.98)");g.addColorStop(.35,"rgba(62,0,0,.97)");g.addColorStop(.7,"rgba(120,6,6,.96)");g.addColorStop(1,"rgba(175,16,12,.94)");return g};
-function splatTex(){return texC(x=>{
-  const red=()=>bloodGrad(x);
-  for(let i=0;i<5;i++){x.fillStyle=red();x.beginPath();x.arc(64+(Math.random()-.5)*20,64+(Math.random()-.5)*20,10+Math.random()*12,0,7);x.fill()}
-  for(let i=0;i<40;i++){const a=Math.random()*6.28,r=14+Math.random()**1.5*36,s=Math.max(1.2,(1-r/52)*9*Math.random()+1);
-    x.fillStyle=red();x.beginPath();x.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,s,0,7);x.fill()}
-  x.strokeStyle=red();x.lineCap="round";
-  for(let i=0;i<5;i++){const a=Math.random()*6.28,r=20+Math.random()*25;x.lineWidth=2+Math.random()*3;x.beginPath();x.moveTo(64+Math.cos(a)*10,64+Math.sin(a)*10);x.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);x.stroke()}
-})}
-const BLOOD=[splatTex(),splatTex(),splatTex()];
-const poolT=texC(x=>{x.fillStyle=bloodGrad(x,60);
-  for(let i=0;i<9;i++){const a=Math.random()*6.28,r=Math.random()*22;x.beginPath();x.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,16+Math.random()*16,0,7);x.fill()}
-  for(let i=0;i<14;i++){const a=Math.random()*6.28,r=40+Math.random()*16;x.beginPath();x.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,1.5+Math.random()*3,0,7);x.fill()}});
+// ---- 새 피 자국 5종 (방사 분출·낙하 방울·흘러내림·고인 피·얼룩), 종류마다 2~3장씩 모양을 다르게 만들어 섞어 씀 ----
+const NB=(()=>{const R=Math.random,rr=(a,b)=>a+R()*(b-a);
+  const grad=(x,cx=64,cy=64,r=62)=>{const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,"rgba(30,0,0,.98)");g.addColorStop(.35,"rgba(62,0,0,.97)");g.addColorStop(.7,"rgba(120,6,6,.96)");g.addColorStop(1,"rgba(175,16,12,.94)");return g};
+  const dot=(x,px,py,r)=>{x.beginPath();x.arc(px,py,r,0,7);x.fill()};
+  // 울퉁불퉁한 덩어리: 각도마다 반지름이 조금씩 다른 닫힌 모양
+  const blob=(x,cx,cy,r,amp=.18,wobble=5)=>{const ph=Array.from({length:4},()=>R()*6.28),am=Array.from({length:4},(_,i)=>amp*R()/(i+1));x.beginPath();
+    for(let i=0;i<=48;i++){const a=i/48*6.283;let k=1;for(let j=0;j<4;j++)k+=am[j]*Math.sin(a*(j+2)+ph[j]);k+=(R()-.5)*wobble/100;const px=cx+Math.cos(a)*r*k,py=cy+Math.sin(a)*r*k;i?x.lineTo(px,py):x.moveTo(px,py)}x.closePath();x.fill()};
+  // 물방울 모양(한쪽이 뾰족): 방향 a로 길쭉
+  const tear=(x,px,py,r,a,len=2.4)=>{x.save();x.translate(px,py);x.rotate(a);x.beginPath();x.moveTo(-r*len,0);x.quadraticCurveTo(-r*.4,-r,0,-r);x.arc(0,0,r,-Math.PI/2,Math.PI/2);x.quadraticCurveTo(-r*.4,r,-r*len,0);x.fill();x.restore()};
+  const NEW_KINDS=[
+   {name:"방사 분출",desc:"가운데에서 가늘고 긴 줄기가 사방으로 뻗고 끝에 물방울 (가까이서 맞아 터지듯 튄 피)",draw(x){x.fillStyle=grad(x);blob(x,64,64,rr(14,18),.25);
+     for(let i=0;i<16;i++){const a=R()*6.28,L=rr(26,58),w=rr(1.6,3.4);x.beginPath();x.moveTo(64+Math.cos(a+1.57)*w,64+Math.sin(a+1.57)*w);x.lineTo(64+Math.cos(a)*L,64+Math.sin(a)*L);x.lineTo(64+Math.cos(a-1.57)*w,64+Math.sin(a-1.57)*w);x.fill();
+       tear(x,64+Math.cos(a)*(L+rr(1,4)),64+Math.sin(a)*(L+rr(1,4)),rr(1.6,3.2),a)}
+     for(let i=0;i<14;i++){const a=R()*6.28,r=rr(30,60);tear(x,64+Math.cos(a)*r,64+Math.sin(a)*r,rr(1,2.2),a,3)}}},
+   {name:"낙하 방울",desc:"위에서 떨어져 바닥에 부딪힌 한 방울: 가장자리가 왕관처럼 오돌토돌 (떨어진 핏방울)",draw(x){x.fillStyle=grad(x,64,64,40);const r0=rr(18,24);blob(x,64,64,r0,.08);
+     for(let i=0;i<22;i++){const a=i/22*6.283+rr(-.08,.08),r=r0*rr(.95,1.1);dot(x,64+Math.cos(a)*r,64+Math.sin(a)*r,rr(3,6))}
+     for(let i=0;i<10;i++){const a=R()*6.28,r=rr(r0+10,r0+30);tear(x,64+Math.cos(a)*r,64+Math.sin(a)*r,rr(1.2,2.6),a,2)}}},
+   {name:"흘러내림",desc:"벽에 튄 덩어리에서 피가 아래로 줄줄 흘러내린 자국 (벽에 맞은 피)",draw(x){x.fillStyle=grad(x,64,44,70);blob(x,64,40,rr(17,22),.22);
+     for(let i=0;i<10;i++){const a=R()*6.28,r=rr(24,36);dot(x,64+Math.cos(a)*r,40+Math.sin(a)*r*.8,rr(1.5,3.5))}
+     const n=3+(R()*3|0);for(let i=0;i<n;i++){const px=64+rr(-16,16),w=rr(2.2,4.5),end=rr(76,122);x.beginPath();x.moveTo(px-w,44);x.lineTo(px-w*.7,end);x.lineTo(px+w*.7,end);x.lineTo(px+w,44);x.fill();dot(x,px,end,w*1.15)}}},
+   {name:"고인 피",desc:"넓게 고여 가장자리가 매끈한 웅덩이 (오래 흘러 고인 피)",draw(x){x.fillStyle=grad(x,64,64,60);blob(x,64,64,rr(42,50),.2,2);
+     for(let i=0;i<6;i++){const a=R()*6.28;blob(x,64+Math.cos(a)*rr(36,44),64+Math.sin(a)*rr(36,44),rr(7,12),.2)}
+     }},
+   {name:"얼룩",desc:"번져 마른 듯 테두리가 짙고 안쪽에 옅은 반점이 섞인 얼룩 (시간이 지난 핏자국)",draw(x){x.fillStyle=grad(x,64,64,56);blob(x,64,64,rr(34,42),.28,6);
+     for(let i=0;i<3;i++){const a=R()*6.28;blob(x,64+Math.cos(a)*rr(30,40),64+Math.sin(a)*rr(30,40),rr(8,13),.3)}
+     x.fillStyle="rgba(150,40,30,.45)";for(let i=0;i<7;i++){blob(x,64+rr(-18,18),64+rr(-18,18),rr(4,9),.35)}
+     x.fillStyle="rgba(40,0,0,.55)";x.lineWidth=2.5;x.strokeStyle="rgba(35,0,0,.6)";blob(x,64,64,1,0);}}
+  ];
+  
+  const mk=(k,n)=>Array.from({length:n},()=>texC(x=>NEW_KINDS[k].draw(x)));
+  return{burst:mk(0,3),drop:mk(1,3),pool:mk(3,2)}})(); // 흘러내림·얼룩은 뺌
+const nb=k=>NB[k][Math.random()*NB[k].length|0]; // 종류에서 한 장 고르기
 // 맞은 구조물의 범위(조금 여유를 둔 상자)를 6개의 잘라내기 면으로: 이 밖으로 나간 데칼 부분은 그리지 않음
 const clipCache=new WeakMap();
 function clipFor(obj){
@@ -796,9 +816,9 @@ function getStaticBoxes(){
   staticBoxes.push(new THREE.Box3(V(-A,-1,-A),V(A,0,A))); // 바닥
   return staticBoxes;
 }
-function paintGeo(p,n,size){
+function paintGeo(p,n,size,ang0){
   const r=size*.6,R0=new THREE.Box3(p.clone().subScalar(r),p.clone().addScalar(r));
-  const U=(Math.abs(n.y)<.9?V(0,1,0):V(1,0,0)).cross(n).normalize(),W=n.clone().cross(U),ang=Math.random()*6.28;
+  const U=(Math.abs(n.y)<.9?V(0,1,0):V(1,0,0)).cross(n).normalize(),W=n.clone().cross(U),ang=ang0!=null?ang0:Math.random()*6.28; // ang0=0 이면 그림의 아래쪽 = 세상의 아래쪽(벽)
   const Ub=U.clone().multiplyScalar(Math.cos(ang)).addScaledVector(W,Math.sin(ang)),Wb=W.clone().multiplyScalar(Math.cos(ang)).addScaledVector(U,-Math.sin(ang));
   const pos=[],uv=[],idx=[],f=V(0,0,0),q=V(0,0,0),t=V(0,0,0);
   for(const b of getStaticBoxes()){
@@ -837,7 +857,7 @@ function stamp(p,n,o){
   const mt=new THREE.MeshBasicMaterial({map:o.t,transparent:true,toneMapped:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,side:THREE.DoubleSide,opacity:o.op||1});
   let m,geo=null;
   const still=o.clip&&!o.parent&&!o.bot&&!(o.clip.userData&&o.clip.userData.body); // 고정 구조물·바닥이면 칠하기 방식
-  if(still&&(geo=paintGeo(p,n,o.size))){m=new THREE.Mesh(geo,mt);m.position.copy(p);m.scale.setScalar(o.grow?.15:1);scene.add(m)}
+  if(still&&(geo=paintGeo(p,n,o.size,o.ang))){m=new THREE.Mesh(geo,mt);m.position.copy(p);m.scale.setScalar(o.grow?.15:1);scene.add(m)}
   else{
     m=new THREE.Mesh(plG,mt);m.position.copy(p).addScaledVector(n,.01+Math.random()*.006);
     m.lookAt(m.position.clone().add(n));m.rotateZ(Math.random()*6.28);m.scale.setScalar(o.grow?o.size*.15:o.size);
@@ -859,7 +879,8 @@ const surf=()=>[...solids,floor];
 // 총알이 몸을 지나간 방향의 벽·바닥에 튄 피
 function spray(p,dir){
   ray.set(p,dir);ray.far=3.5;const h=ray.intersectObjects(surf(),false)[0];ray.far=Infinity;
-  if(h)stamp(h.point,nrmOf(h),{t:BLOOD[Math.random()*3|0],size:.5+Math.random()*.5+h.distance*.15,k:DECAL.blood,clip:h.object});
+  if(h){const n=nrmOf(h); // 총알이 지나간 벽·바닥: 낙하 방울 (흘러내림은 뺌)
+    stamp(h.point,n,{t:nb("drop"),size:.5+Math.random()*.5+h.distance*.15,k:DECAL.blood,clip:h.object})}
 }
 // 떨어지는 핏방울: 바닥(또는 구조물 윗면)에 닿으면 번지며 고임
 const dropG=new THREE.SphereGeometry(.03,5,4),dropM=new THREE.MeshBasicMaterial({color:0x7a0000});
@@ -875,7 +896,7 @@ function bloodAt(p,dir){
 }
 // 피 웅덩이: 공중에서 죽어도 그 아래 실제 바닥(또는 구조물 윗면)을 찾아 거기에 고임. 아래에 아무것도 없으면 안 그림
 function pool(x,y,z,size){ray.set(V(x,y+.6,z),DOWN);ray.far=12;const h=ray.intersectObjects(surf(),false)[0];ray.far=Infinity;if(!h)return;
-  stamp(h.point,nrmOf(h),{t:poolT,size,k:DECAL.blood,grow:1,op:.95,clip:h.object})}
+  stamp(h.point,nrmOf(h),{t:nb("pool"),size,k:DECAL.blood,grow:1,op:.95,clip:h.object})}
 function clearBotDecals(g){for(let i=decals.length-1;i>=0;i--)if(decals[i].bot===g){killDecal(decals[i]);decals.splice(i,1)}}
 // 플레이어 피격 시 화면 가장자리에 번지는 피
 function screenBlood(){
@@ -1152,8 +1173,9 @@ function impact(h,dir,small,imp){
     const g=o.userData.e;
     // 히트박스에 맞았으면 피 자국을 붙일 실제 몸 표면을 찾음
     const skin=ray.intersectObjects(g.userData.meshes,false)[0]||null;
-    burst(h.point,1,small?4:12,nrm);
-    if(skin&&skin.face)stamp(skin.point,nrmOf(skin),{t:BLOOD[Math.random()*3|0],size:small?.1:.16,k:DECAL.blood,parent:skin.object,bot:g});
+    burst(h.point,1,small?2:7,nrm); // 맞을 때 튀는 핏방울 파편 (12→7, 산탄 4→2)
+    if(skin&&skin.face){stamp(skin.point,nrmOf(skin),{t:nb("drop"),size:small?.1:.16,k:DECAL.blood,parent:skin.object,bot:g});
+      const gu=g.userData;(gu.wounds=gu.wounds||[]).push({o:skin.object,l:skin.object.worldToLocal(skin.point.clone())});if(gu.wounds.length>12)gu.wounds.shift()} // 맞은 자리 기억 (시체에 같은 자리 상처)
     if(!small||Math.random()<.35)bloodAt(h.point,dir);
   }else{
     burst(h.point,0,small?3:8,nrm);
@@ -1411,16 +1433,11 @@ function spawnCorpse(g,from,dmg,blast=false){
   // 몸통에 묻은 피: 가슴·골반 표면에 핏자국을 붙임 (시체를 따라 움직이고, 사라질 때 같이 흐려짐). 소총에 맞아 쓰러져도 똑같이
   try{
     for(const p of parts){p.mesh.position.copy(p.body.position);p.mesh.quaternion.copy(p.body.quaternion);p.mesh.updateMatrixWorld(true)}
-    const put=(part,r,a,ly)=>{const m=part.mesh,pt=m.localToWorld(V(Math.sin(a)*r,ly,Math.cos(a)*r)),nr=V(Math.sin(a),0,Math.cos(a)).transformDirection(m.matrixWorld);
-      k.decals.push(stamp(pt,nr,{t:BLOOD[Math.random()*3|0],size:rnd(.2,.34),k:DECAL.blood,parent:m}))};
-    if(snipe){ // 저격총: 맞은 횟수만큼만(보통 1개), 총알이 들어온 쪽(쏜 사람을 향한 면)에 상처
-      const toS=dir.clone().negate(),nW=Math.max(1,Math.min(3,u.hits||1));
-      for(let i=0;i<nW;i++){const part=i===2?pelvis:chest,ln=toS.clone().applyQuaternion(part.mesh.quaternion.clone().invert());
-        put(part,i===2?.155:.19,Math.atan2(ln.x,ln.z)+rnd2(i?.6:.25),i===2?rnd(-.05,.08):i?rnd(-.18,-.02):rnd(.02,.16))}
-    }else{ // 다른 무기: 예전처럼 가슴 3개·골반 2개
-      for(let i=0;i<3;i++)put(chest,.19,Math.random()*6.283,rnd(-.18,.18));
-      for(let i=0;i<2;i++)put(pelvis,.155,Math.random()*6.283,rnd(-.18,.18));
-    }
+    // 총알이 실제로 맞은 자리마다 시체의 같은 부위·같은 위치에 상처 (맞은 횟수만큼, 폭발로만 죽었으면 없음)
+    for(const w of(u.wounds||[])){if(!w.o.parent)continue;const wp=w.o.localToWorld(w.l.clone());let best=null,bd=1e9;
+      for(const p of parts){if(p===gun)continue;const d=p.mesh.position.distanceTo(wp);if(d<bd){bd=d;best=p}}
+      if(!best)continue;const ax=UP.clone().applyQuaternion(best.mesh.quaternion),nr=wp.clone().sub(best.mesh.position);nr.addScaledVector(ax,-nr.dot(ax));
+      if(nr.lengthSq()<1e-6)nr.copy(ax);nr.normalize();k.decals.push(stamp(wp,nr,{t:nb("drop"),size:rnd(.16,.24),k:DECAL.blood,parent:best.mesh}))}
   }catch(e){}
   // 부딪힌 곳에 피: 폭발 또는 저격처럼 큰 피해(60 이상)로 날아간 시체. 머리가 부딪히면 더 많이
   const hitRay=(o,d)=>{ray.set(o,d);ray.far=.8;const h=ray.intersectObjects(surf(),false)[0];ray.far=Infinity;return h};
@@ -1439,17 +1456,18 @@ function spawnCorpse(g,from,dmg,blast=false){
       const h=hitRay(pt.clone().addScaledVector(nn,.3),nn.clone().negate());
       if(!h)return;
       k[P_.last]=k.t;k[P_.cnt]++;
-      const fn=nrmOf(h),sz=Math.min(P_.cap,(.5+v*.08)*P_.mul);
-      stamp(h.point,fn,{t:BLOOD[Math.random()*3|0],size:sz,k:DECAL.blood,clip:h.object});
+      const fn=nrmOf(h),sz=Math.min(P_.cap,(.5+v*.08)*P_.mul)*(blast&&p===head?.8:1); // 로켓·유탄으로 날아간 머리의 방사 분출은 조금 작게(80%)
+      const tk=p===head?nb("burst"):nb("drop"); // 방사 분출은 머리가 세게 부딪혔을 때만, 몸·팔다리는 낙하 방울
+      stamp(h.point,fn,{t:tk,size:sz,k:DECAL.blood,clip:h.object});
       // 구석(벽과 벽·벽과 바닥이 만나는 곳)에 비스듬히 부딪히면 다른 쪽 면에도 칠함
       const a=[Math.abs(nn.x),Math.abs(nn.y),Math.abs(nn.z)],fa=[Math.abs(fn.x),Math.abs(fn.y),Math.abs(fn.z)].indexOf(Math.max(Math.abs(fn.x),Math.abs(fn.y),Math.abs(fn.z)));
       let ax=-1,best=.3;a.forEach((x,i)=>{if(i!==fa&&x>best){best=x;ax=i}});
       if(ax>=0){const d=V(0,0,0);d.setComponent(ax,-Math.sign(nn.getComponent(ax)));const h2=hitRay(pt.clone().addScaledVector(d,-.3),d);
-        if(h2&&h2.object!==h.object)stamp(h2.point,nrmOf(h2),{t:BLOOD[Math.random()*3|0],size:sz*.85,k:DECAL.blood,clip:h2.object})}
+        if(h2&&h2.object!==h.object)stamp(h2.point,nrmOf(h2),{t:tk,size:sz*.85,k:DECAL.blood,clip:h2.object})}
       // 머리·몸통: 주변으로 튄 작은 핏자국 몇 개 더 (머리 3개, 몸통 2개)
       if(P_.extra){const U=(Math.abs(fn.y)<.9?V(0,1,0):V(1,0,0)).cross(fn).normalize(),W=fn.clone().cross(U);
         for(let n=0;n<P_.extra;n++){const an=Math.random()*6.28,dd=.3+Math.random()*.5,q=h.point.clone().addScaledVector(U,Math.cos(an)*dd).addScaledVector(W,Math.sin(an)*dd);
-          const h3=hitRay(q.addScaledVector(fn,.3),fn.clone().negate());if(h3)stamp(h3.point,nrmOf(h3),{t:BLOOD[Math.random()*3|0],size:.25+Math.random()*.25,k:DECAL.blood,clip:h3.object})}}
+          const h3=hitRay(q.addScaledVector(fn,.3),fn.clone().negate());if(h3)stamp(h3.point,nrmOf(h3),{t:nb("drop"),size:.25+Math.random()*.25,k:DECAL.blood,clip:h3.object})}}
     });
   }
   corpses.push(k);
@@ -1735,7 +1753,7 @@ function drawMini(){
 // 방장이 방 코드를 만들면 참가자들은 방장에게 연결. 각자 자기 위치를 1초에 20번 방장에게 보내고,
 // 방장이 모두의 위치를 모아 다시 모두에게 보냄. 명중 판정은 쏜 사람이 하고, 체력·사망은 맞은 사람이 판정.
 // 점수와 남은 시간은 방장이 관리.
-const GAME_VER="고사양 2026-12-06 #14";
+const GAME_VER="고사양 2026-12-06 #20";
 const NET={mode:"solo",on:false,host:false,peer:null,conns:new Map(),hostConn:null,id:"you",players:{},remotes:new Map(),st:{},joinT:{},sendT:0,started:false};
 const MAXP=10,PCOL=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xa0b0f0,0xe0e0e0];
 const ME=()=>NET.on?NET.id:"you";
@@ -2103,7 +2121,7 @@ function loop(){
     if(f.drop){
       if(f.m.position.y<=f.drop.y){
         const p=f.m.position.clone();p.y=f.drop.y;
-        stamp(p,f.drop.n,{t:poolT,size:f.drop.size,k:DECAL.blood,grow:.5,op:.95,clip:f.drop.obj});
+        stamp(p,f.drop.n,{t:nb("drop"),size:f.drop.size,k:DECAL.blood,grow:.5,op:.95,clip:f.drop.obj});
         scene.remove(f.m);fx.splice(i,1);continue;
       }
     }else{
