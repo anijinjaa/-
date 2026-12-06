@@ -1893,7 +1893,7 @@ function drawMini(){
 // 방장이 방 코드를 만들면 참가자들은 방장에게 연결. 각자 자기 위치를 1초에 20번 방장에게 보내고,
 // 방장이 모두의 위치를 모아 다시 모두에게 보냄. 명중 판정은 쏜 사람이 하고, 체력·사망은 맞은 사람이 판정.
 // 점수와 남은 시간은 방장이 관리.
-const GAME_VER="3번 2026-12-06 #3";
+const GAME_VER="3번 2026-12-06 #4";
 const NET={mode:"solo",on:false,host:false,peer:null,conns:new Map(),hostConn:null,id:"you",players:{},remotes:new Map(),st:{},joinT:{},sendT:0,started:false};
 const MAXP=10,PCOL=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xa0b0f0,0xe0e0e0];
 const ME=()=>NET.on?NET.id:"you";
@@ -2044,11 +2044,34 @@ function clientRecv(m){
 }
 
 // ---- 공통: 받은 정보 반영 ----
+// ---- 원격 플레이어 부드러운 이동 (스냅샷 보간) ----
+// 받은 위치를 보낸 시각(ts)과 함께 쌓아 두고, 화면에는 NET_DELAY(ms) 전의 모습을 앞뒤 두 위치 사이로 이어서 그림.
+// 도착 간격이 들쭉날쭉해도(방장을 거쳐 오며 생기는 흔들림) 일정한 속도로 움직여 보임. 새 소식이 늦으면 마지막 속도로 0.15초까지만 미리 이어감
+const NET_DELAY=130,NET_EXTRA=150;
+function netBuf(r,st){
+  const now=performance.now(),ts=st.ts==null?now:st.ts;
+  if(ts<=r.lts)return;r.lts=ts; // 방장이 같은 소식을 다시 보낸 것은 무시
+  const o=now-ts;if(r.off==null||o<r.off)r.off=o;else r.off+=(o-r.off)*.02; // 상대 시계 → 내 시계 (가장 빨리 온 소식 기준, 천천히 따라감)
+  const b=r.buf,last=b[b.length-1],x=st.p[0],y=st.p[1]-.5,z=st.p[2];
+  if(last&&Math.hypot(x-last.x,y-last.y,z-last.z)>4)b.length=0; // 부활·순간이동: 이어 그리지 않고 바로 옮김
+  b.push({t:ts,x,y,z,yaw:st.y});if(b.length>30)b.shift();
+}
+function netSample(r,now,out){
+  const b=r.buf;if(!b.length)return null;
+  const t=now-r.off-NET_DELAY;
+  if(t<=b[0].t||b.length===1){out.set(b[0].x,b[0].y,b[0].z);return b[0].yaw}
+  for(let i=b.length-1;i>0;i--){const a=b[i-1],c=b[i];
+    if(t>=a.t&&t<=c.t){const k=(t-a.t)/Math.max(1,c.t-a.t);out.set(a.x+(c.x-a.x)*k,a.y+(c.y-a.y)*k,a.z+(c.z-a.z)*k);
+      let dy=c.yaw-a.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));return a.yaw+dy*k}}
+  const c=b[b.length-1],a=b[b.length-2],k=Math.min(t-c.t,NET_EXTRA)/Math.max(1,c.t-a.t); // 소식이 늦음: 마지막 움직임으로 조금만 이어감
+  out.set(c.x+(c.x-a.x)*k,c.y+(c.y-a.y)*k,c.z+(c.z-a.z)*k);return c.yaw;
+}
+const _nTgt=new THREE.Vector3();
 function makeRemote(id){
   const pl=NET.players[id]||{name:"?",c:0};if(!pl.name)pl.name="?";
   const col=okCol(pl.col)?pl.col:PCOL[(pl.c||0)%PCOL.length];
   const g=makeBot(id,{pid:id,color:col,name:pl.name});g.userData.col=col;
-  const r={g,tp:V(0,-50,0),yaw:0,lean:0,dead:true,spd:0,init:false,last:0};NET.remotes.set(id,r);return r;
+  const r={g,tp:V(0,-50,0),yaw:0,lean:0,dead:true,spd:0,init:false,last:0,buf:[],off:null,lts:-1};NET.remotes.set(id,r);return r;
 }
 function removeRemote(id){const r=NET.remotes.get(id);if(!r)return;scene.remove(r.g);world.remove(r.g.userData.body);NET.remotes.delete(id)}
 function setRemoteWeapon(g,w){
@@ -2059,7 +2082,7 @@ function setRemoteWeapon(g,w){
 function applyState(st){
   if(st.id===NET.id||!NET.players[st.id]||!NET.players[st.id].name)return; // 이름 정보가 없는 대상은 만들지 않음 (정체불명 캐릭터 방지)
   const r=NET.remotes.get(st.id)||makeRemote(st.id);
-  r.tp.set(st.p[0],st.p[1],st.p[2]);r.yaw=st.y;r.lean=st.l;r.dead=!!st.d||st.p[1]<-10;r.spd=st.v;r.iv=st.iv||0;r.rl=st.rl||0;r.wb=st.wb||0;r.last=performance.now();
+  netBuf(r,st);r.tp.set(st.p[0],st.p[1],st.p[2]);r.yaw=st.y;r.lean=st.l;r.dead=!!st.d||st.p[1]<-10;r.spd=st.v;r.iv=st.iv||0;r.rl=st.rl||0;r.wb=st.wb||0;r.last=performance.now();
   if((st.w|0)!==r.g.userData.cw)setRemoteWeapon(r.g,st.w);
   if((st.w|0)===4){const u=r.g.userData;if(st.rn){u.mglCi=st.rc|0;u.mglA0=st.ra|0;u.rlN=st.rn|0}else{u.mglCi=st.gc|0;u.mglAmmo=st.ga==null?6:st.ga}}
 }
@@ -2098,7 +2121,7 @@ function netEvent(m){
 const STALE_MS=3000,LEAVE_MS=10000; // 이 시간 동안 소식이 없는 사람은 숨김 (탭이 멈췄거나 연결이 끊긴 경우)
 function netSendState(){
   if(!NET.on)return;
-  const b=P.body,st={t:"s",p:b&&alive&&!P.dead?v3a(b.position):[0,-50,0],y:+yaw.toFixed(3),l:+leanV.toFixed(2),d:(!alive||P.dead)?1:0,v:b?+Math.hypot(b.velocity.x,b.velocity.z).toFixed(1):0,w:CW.id,iv:P.inv>0?1:0,wb:+P.wb.toFixed(2),rl:P.reload>0&&P.rlT>0?+((P.rlT-P.reload)/P.rlT).toFixed(2):0};
+  const b=P.body,st={t:"s",ts:Math.round(performance.now()),p:b&&alive&&!P.dead?v3a(b.position):[0,-50,0],y:+yaw.toFixed(3),l:+leanV.toFixed(2),d:(!alive||P.dead)?1:0,v:b?+Math.hypot(b.velocity.x,b.velocity.z).toFixed(1):0,w:CW.id,iv:P.inv>0?1:0,wb:+P.wb.toFixed(2),rl:P.reload>0&&P.rlT>0?+((P.rlT-P.reload)/P.rlT).toFixed(2):0};
   if(CW.id===4){st.gc=GL.ci;st.ga=P.ammo;if(P.reload>0){st.rc=glRl.ci;st.ra=glRl.a0;st.rn=glRl.n}}
   if(NET.host){
     const now=performance.now();st.id=NET.id;st.rt=now;NET.st[NET.id]=st;
@@ -2135,10 +2158,10 @@ function netUpdate(dt){
     if(now-r.last>STALE_MS)r.dead=true; // 소식이 끊긴 사람은 잔상이 남지 않게 숨김
     if(r.dead!==u.dead){u.dead=r.dead;g.visible=!r.dead;u.body.collisionResponse=!r.dead;if(r.dead){u.body.position.set(0,-50,0);r.init=false}}
     if(r.dead)continue;
-    const tgt=V(r.tp.x,r.tp.y-.5,r.tp.z);
-    if(!r.init||g.position.distanceTo(tgt)>4){g.position.copy(tgt);r.init=true}else g.position.lerp(tgt,Math.min(1,dt*12));
+    let ry=netSample(r,now,_nTgt);if(ry==null){_nTgt.set(r.tp.x,r.tp.y-.5,r.tp.z);ry=r.yaw}
+    if(!r.init||g.position.distanceTo(_nTgt)>4){g.position.copy(_nTgt);r.init=true}else g.position.copy(_nTgt);
     u.body.position.set(g.position.x,g.position.y+.5,g.position.z);
-    g.rotation.y=r.yaw+Math.PI;u.leanT=r.lean;u.aim=0;u.fire-=dt;
+    g.rotation.y=ry+Math.PI;u.leanT=r.lean;u.aim=0;u.fire-=dt;
     u.inv=r.iv?1:0; // 부활 무적 (깜빡임·피해 무시)
     u.wb=(u.wb||0)+((r.wb||0)-(u.wb||0))*Math.min(1,dt*12); // 벽에 막혀 총 든 정도
     u.rl=!r.rl?0:(u.rl>r.rl||!u.rl)?r.rl:u.rl+(r.rl-u.rl)*Math.min(1,dt*12); // 장전 진행도 (부드럽게)
