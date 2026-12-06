@@ -722,7 +722,7 @@ function animBot(g,dt,spd){
 function respawnBot(g){
   const u=g.userData,[x,z]=randSpot(g);
   if(u.dead)world.addBody(u.body);
-  u.body.position.set(x,.6,z);u.body.velocity.set(0,0,0);u.hp=100;u.dead=false;u.inv=SPAWN_INV;u.ammo=12;u.rlT=0;u.rl=0;u.bleed=0;u.lean=u.leanT=0;u.peek=0;g.visible=true;
+  u.body.position.set(x,.6,z);u.body.velocity.set(0,0,0);u.hp=100;u.hits=0;u.dead=false;u.inv=SPAWN_INV;u.ammo=12;u.rlT=0;u.rl=0;u.bleed=0;u.lean=u.leanT=0;u.peek=0;g.visible=true;
 }
 
 function beep(f,d,t="square",v=.08){
@@ -756,7 +756,7 @@ const spG=new THREE.BoxGeometry(.07,.07,.07),spM=[new THREE.MeshBasicMaterial({c
 
 // 데칼(탄 자국·피 흔적): 지정한 시간이 지나면 서서히 투명해지며 사라짐
 const DECAL={hole:{delay:2.6,fade:1},blood:{delay:4,fade:2}};
-const BLEED={time:.3,every:.06}; // 피격 후 0.3초 동안 출혈
+const BLEED={time:.3,every:.16}; // 피격 후 0.3초 동안 출혈 (자잘한 핏방울을 줄이려고 간격을 0.16초로)
 const plG=new THREE.PlaneGeometry(1,1),decals=[];
 function texC(draw){const c=document.createElement("canvas");c.width=c.height=128;draw(c.getContext("2d"));return new THREE.CanvasTexture(c)}
 const holeT=texC(x=>{const g=x.createRadialGradient(64,64,4,64,64,60);g.addColorStop(0,"rgba(10,10,10,.95)");g.addColorStop(.35,"rgba(20,20,20,.8)");g.addColorStop(.7,"rgba(0,0,0,.25)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,128,128)});
@@ -869,7 +869,7 @@ function drip(p,v,size){
 }
 function bloodAt(p,dir){
   spray(p,dir);
-  for(let i=0;i<4;i++)drip(p,new THREE.Vector3((Math.random()-.5)*1.5+dir.x*1.5,Math.random()*1.2,(Math.random()-.5)*1.5+dir.z*1.5),.2+Math.random()*.25);
+  for(let i=0;i<1;i++)drip(p,new THREE.Vector3((Math.random()-.5)*1.5+dir.x*1.5,Math.random()*1.2,(Math.random()-.5)*1.5+dir.z*1.5),.2+Math.random()*.25);
 }
 // 피 웅덩이: 공중에서 죽어도 그 아래 실제 바닥(또는 구조물 윗면)을 찾아 거기에 고임. 아래에 아무것도 없으면 안 그림
 function pool(x,y,z,size){ray.set(V(x,y+.6,z),DOWN);ray.far=12;const h=ray.intersectObjects(surf(),false)[0];ray.far=Infinity;if(!h)return;
@@ -1334,7 +1334,7 @@ function cloneVisual(g){ // userData(순환 참조)를 잠시 비우고 복제
   let c;try{c=g.clone()}finally{saved.forEach(([o,d])=>o.userData=d)}
   return c;
 }
-const _wp=(o,x=0,y=0,z=0)=>o.localToWorld(V(x,y,z));
+const _wp=(o,x=0,y=0,z=0)=>o.localToWorld(V(x,y,z)),rnd2=a=>(Math.random()-.5)*2*a;
 let BLAST=false; // 지금 처리 중인 피해가 로켓·유탄 폭발인지
 function spawnCorpse(g,from,dmg,blast=false){
   const u=g.userData,R_=u.rig;if(!R_)return;
@@ -1405,7 +1405,21 @@ function spawnCorpse(g,from,dmg,blast=false){
     joints.forEach(c=>world.removeConstraint(c));parts.forEach(p=>{scene.remove(p.mesh);if(p.body.world)world.remove(p.body)});
     console.warn("[ARENA] 래그돌 생성 실패",err);return;
   }
-  const k={parts,joints,gun,mats:[m1,m2,...gunMats],t:0,splat:0,nsplat:0,hsplat:0,nhead:0,tsplat:0,ntorso:0};
+  const k={parts,joints,gun,mats:[m1,m2,...gunMats],t:0,splat:0,nsplat:0,hsplat:0,nhead:0,tsplat:0,ntorso:0,chest,pelvis,decals:[],flow:0,pools:0};
+  // 몸통에 묻은 피: 가슴·골반 표면에 핏자국을 붙임 (시체를 따라 움직이고, 사라질 때 같이 흐려짐). 소총에 맞아 쓰러져도 똑같이
+  try{
+    for(const p of parts){p.mesh.position.copy(p.body.position);p.mesh.quaternion.copy(p.body.quaternion);p.mesh.updateMatrixWorld(true)}
+    const put=(part,r,a,ly)=>{const m=part.mesh,pt=m.localToWorld(V(Math.sin(a)*r,ly,Math.cos(a)*r)),nr=V(Math.sin(a),0,Math.cos(a)).transformDirection(m.matrixWorld);
+      k.decals.push(stamp(pt,nr,{t:BLOOD[Math.random()*3|0],size:rnd(.2,.34),k:DECAL.blood,parent:m}))};
+    if(snipe){ // 저격총: 맞은 횟수만큼만(보통 1개), 총알이 들어온 쪽(쏜 사람을 향한 면)에 상처
+      const toS=dir.clone().negate(),nW=Math.max(1,Math.min(3,u.hits||1));
+      for(let i=0;i<nW;i++){const part=i===2?pelvis:chest,ln=toS.clone().applyQuaternion(part.mesh.quaternion.clone().invert());
+        put(part,i===2?.155:.19,Math.atan2(ln.x,ln.z)+rnd2(i?.6:.25),i===2?rnd(-.05,.08):i?rnd(-.18,-.02):rnd(.02,.16))}
+    }else{ // 다른 무기: 예전처럼 가슴 3개·골반 2개
+      for(let i=0;i<3;i++)put(chest,.19,Math.random()*6.283,rnd(-.18,.18));
+      for(let i=0;i<2;i++)put(pelvis,.155,Math.random()*6.283,rnd(-.18,.18));
+    }
+  }catch(e){}
   // 부딪힌 곳에 피: 폭발 또는 저격처럼 큰 피해(60 이상)로 날아간 시체. 머리가 부딪히면 더 많이
   const hitRay=(o,d)=>{ray.set(o,d);ray.far=.8;const h=ray.intersectObjects(surf(),false)[0];ray.far=Infinity;return h};
   if(blast||dmg>=60)for(const p of parts){if(p===gun)continue;
@@ -1447,9 +1461,16 @@ function killCorpse(k){
 function updCorpses(dt){
   for(let i=corpses.length-1;i>=0;i--){
     const k=corpses[i];k.t+=dt;
-    if(k.t<=CORPSE_LIFE)for(const p of k.parts){p.mesh.position.copy(p.body.position);p.mesh.quaternion.copy(p.body.quaternion)}
+    if(k.t<=CORPSE_LIFE){for(const p of k.parts){p.mesh.position.copy(p.body.position);p.mesh.quaternion.copy(p.body.quaternion)}
+      // 쓰러진 뒤 몸통에서 피가 흘러나옴: 0.5~3초 동안 핏방울, 0.9초에 가슴 아래, 1.8초에 골반 아래 웅덩이가 번짐
+      if(k.chest&&k.t>.5&&k.t<3){k.flow-=dt;if(k.flow<=0){k.flow=.45;const src=Math.random()<.65?k.chest:k.pelvis,c=src.body.position; // 시체 핏방울: 드물게, 몸 바로 아래로만 (웅덩이에 섞이게)
+        drip(V(c.x+rnd2(.05),c.y,c.z+rnd2(.05)),V(0,0,0),.18+Math.random()*.12)}}
+      if(k.chest&&k.pools===0&&k.t>.9){k.pools=1;const c=k.chest.body.position;pool(c.x,c.y,c.z,.9+Math.random()*.3)}
+      if(k.pelvis&&k.pools===1&&k.t>1.8){k.pools=2;const c=k.pelvis.body.position;pool(c.x,c.y,c.z,.7+Math.random()*.3)}
+    }
     else{
       if(!k.sunk){k.sunk=true;k.joints.forEach(c=>world.removeConstraint(c));k.joints.length=0;
+        for(const d of k.decals||[])if(d){d.delay=Math.max(0,gt-d.born);d.fade=CORPSE_SINK*.8} // 몸에 묻은 피도 시체와 함께 흐려짐
         k.parts.forEach(p=>{if(p.body.world)world.remove(p.body);p.y0=p.mesh.position.y;p.s0=p.mesh.scale.clone()})} // 꺼지기 시작할 때 위치·크기 기억
       const a=Math.min(1,(k.t-CORPSE_LIFE)/CORPSE_SINK),e=a*a*(3-2*a); // 부드럽게
       for(const p of k.parts){
@@ -1467,7 +1488,7 @@ function hitBot(b,by,dmg=23,from=null){
     netHitSend(u.pid,dmg);if(u.inv>0)return;u.mats.forEach(m=>m.emissive.setHex(0xffffff));setTimeout(()=>u.mats.forEach(m=>m.emissive.setHex(0)),60);return;
   }
   if(u.inv>0)return; // 봇 부활 무적
-  u.hp-=dmg;u.bleed=BLEED.time;u.drip=0;u.mats.forEach(m=>m.emissive.setHex(0xffffff));
+  u.hp-=dmg;u.hits=(u.hits||0)+1;u.bleed=BLEED.time;u.drip=0;u.mats.forEach(m=>m.emissive.setHex(0xffffff));
   setTimeout(()=>u.mats.forEach(m=>m.emissive.setHex(0)),60);
   if(u.hp<=0){
     u.dead=true;u.rt=3;try{spawnCorpse(b,from||P.pos,dmg,BLAST)}catch(e){console.warn("[ARENA] 시체 생성 실패",e)}b.visible=false;world.remove(u.body);clearBotDecals(b);addKill(by);
@@ -1712,7 +1733,7 @@ function drawMini(){
 // 방장이 방 코드를 만들면 참가자들은 방장에게 연결. 각자 자기 위치를 1초에 20번 방장에게 보내고,
 // 방장이 모두의 위치를 모아 다시 모두에게 보냄. 명중 판정은 쏜 사람이 하고, 체력·사망은 맞은 사람이 판정.
 // 점수와 남은 시간은 방장이 관리.
-const GAME_VER="2026-12-06 #8";
+const GAME_VER="2026-12-06 #13";
 const NET={mode:"solo",on:false,host:false,peer:null,conns:new Map(),hostConn:null,id:"you",players:{},remotes:new Map(),st:{},joinT:{},sendT:0,started:false};
 const MAXP=10,PCOL=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xa0b0f0,0xe0e0e0];
 const ME=()=>NET.on?NET.id:"you";
