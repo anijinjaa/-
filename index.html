@@ -117,6 +117,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
         <tr><td>Q / E</td><td>누르고 있는 동안 상체 기울이기 (기울인 채 이동 가능, 달리기 불가, 좌우 전환은 0.36초 대기)</td></tr>
         <tr><td>1 ~ 5</td><td>무기 교체</td></tr><tr><td>[ ]</td><td>마우스 감도 조절</td></tr>
         <tr><td>ESC</td><td>일시정지 (멀티플레이에선 캐릭터가 그 자리에 남음)</td></tr>
+        <tr><td>그래픽</td><td>고사양 버전: 그림자·높은 해상도·효과 많이 · 느리면 저사양 버전 anijinjaa.github.io/-/low/</td></tr>
       </table>
       <h3>무기</h3>
       <table>
@@ -151,17 +152,18 @@ const cam=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,300);
 cam.rotation.order="YXZ";scene.add(cam);
 // ---- 저사양 최적화 ----
 // 코어 4개 이하 또는 메모리 4GB 이하면 저사양 모드로 시작 (Celeron N·보급형 AMD/미디어텍급)
-const LOWEND=(navigator.hardwareConcurrency||4)<=4||(navigator.deviceMemory||8)<=4;
+// 이 파일은 고사양 버전 (링크·업데이트가 따로인 별도 버전)
+const EDITION="high",LOWEND=false;
 const ren=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance",stencil:false});
 // 동적 해상도: 1초마다 프레임을 재서 느리면 렌더 배율↓, 여유 있으면↑ / 그림자는 N프레임마다 갱신
-const PIX=LOWEND?.65:.75; // 렌더 해상도 배율: 작을수록 자글자글, 1에 가까울수록 매끈
-const GQ={max:PIX,min:Math.min(PIX,.5),t:0,n:0,f:0,shadowEvery:LOWEND?2:1};
+const PIX=LOWEND?.55:1; // 렌더 해상도 배율: 저사양 0.55(자글자글·가벼움), 고사양 1(매끈)
+const GQ={max:PIX,min:LOWEND?.45:.6,t:0,n:0,f:0,shadowEvery:LOWEND?3:1};
 GQ.scale=PIX;
 const applyScale=()=>{ren.setPixelRatio(GQ.scale);ren.setSize(innerWidth,innerHeight)};
 applyScale();
 ren.localClippingEnabled=true; // 데칼을 벽 범위 안으로 자르기 위해
 ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;
-ren.shadowMap.enabled=true;ren.shadowMap.type=LOWEND?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;ren.shadowMap.autoUpdate=false;
+ren.shadowMap.enabled=!LOWEND;ren.shadowMap.type=THREE.PCFSoftShadowMap; // 저사양: 그림자 끔ren.shadowMap.autoUpdate=false;
 document.body.prepend(ren.domElement);
 addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
 
@@ -182,7 +184,7 @@ scene.add(sun);
 function mk(draw){
   const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");draw(x,256);
   for(let i=0;i<3500;i++){x.fillStyle=Math.random()<.5?"rgba(0,0,0,.07)":"rgba(255,255,255,.05)";x.fillRect(Math.random()*256,Math.random()*256,2,2)}
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=LOWEND?2:4;return t;
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=LOWEND?1:8;return t;
 }
 const TEX={
   conc:mk((x,n)=>{x.fillStyle="#868b8e";x.fillRect(0,0,n,n)}),
@@ -842,7 +844,7 @@ function stamp(p,n,o){
     if(o.parent)o.parent.attach(m);else scene.add(m);
   }
   const d={m,mt,geo,born:gt,delay:o.k.delay,fade:o.k.fade,size:o.size,grow:o.grow||0,op:o.op||1,bot:o.bot};
-  decals.push(d);if(decals.length>(LOWEND?120:240))killDecal(decals.shift());return d;
+  decals.push(d);if(decals.length>(LOWEND?60:300))killDecal(decals.shift());return d;
 }
 function killDecal(d){if(d.m.parent)d.m.parent.remove(d.m);d.mt.dispose();if(d.geo)d.geo.dispose()}
 function updDecals(){
@@ -1225,7 +1227,7 @@ const boomL=new THREE.PointLight(0xff9040,0,25);scene.add(boomL);
 const rockets=[],smokes=[],puffG=new THREE.IcosahedronGeometry(1,0);
 const rkMesh=(()=>{const g=new THREE.Group(),m=new THREE.Mesh(latheGeo(WH_PTS,400),new THREE.MeshStandardMaterial({color:0x26272a,flatShading:true,side:THREE.DoubleSide}));
   g.add(m);g.scale.setScalar(1.4);return g})();
-const puffPool={g:[],s:[]},PUFF_MAX=LOWEND?260:420;
+const puffPool={g:[],s:[]},PUFF_MAX=LOWEND?140:520;
 function freePuff(m){m.visible=false;(m.userData.glow?puffPool.g:puffPool.s).push(m)}
 function puff(p,v,{size=.15,grow=1.5,life=1.2,color=0xd8d6d2,op=.7,glow=false}={}){
   if(smokes.length>=PUFF_MAX)freePuff(smokes.shift().m); // 한도를 넘으면 가장 오래된 연기를 재사용
@@ -1328,7 +1330,7 @@ function explodeRocket(p,n,R=ROCKET,vis=false,hitObj=null){ // vis = 다른 사�
 // ---- 시체 = 래그돌: 머리·가슴·골반·위팔·아래팔·허벅지·종아리 11조각을 관절로 이은 물리 몸체 ----
 // 죽는 순간의 자세에서 시작해 그다음은 전부 물리 엔진이 움직임 → 관절이 굳지 않고 끝까지 축 늘어져 흔들리며 쓰러짐.
 // 맵(바닥·벽·상자)과만 부딪힘(플레이어·봇 길을 막지 않음). 4초 뒤 빠르게 가라앉아 사라짐
-const corpses=[],CORPSE_LIFE=4,CORPSE_SINK=1.6,CORPSE_MAX=10;
+const corpses=[],CORPSE_LIFE=4,CORPSE_SINK=1.6,CORPSE_MAX=LOWEND?4:10;
 function cloneVisual(g){ // userData(순환 참조)를 잠시 비우고 복제
   const saved=[];g.traverse(o=>{saved.push([o,o.userData]);o.userData={}});
   let c;try{c=g.clone()}finally{saved.forEach(([o,d])=>o.userData=d)}
@@ -1733,7 +1735,7 @@ function drawMini(){
 // 방장이 방 코드를 만들면 참가자들은 방장에게 연결. 각자 자기 위치를 1초에 20번 방장에게 보내고,
 // 방장이 모두의 위치를 모아 다시 모두에게 보냄. 명중 판정은 쏜 사람이 하고, 체력·사망은 맞은 사람이 판정.
 // 점수와 남은 시간은 방장이 관리.
-const GAME_VER="2026-12-06 #13";
+const GAME_VER="고사양 2026-12-06 #14";
 const NET={mode:"solo",on:false,host:false,peer:null,conns:new Map(),hostConn:null,id:"you",players:{},remotes:new Map(),st:{},joinT:{},sendT:0,started:false};
 const MAXP=10,PCOL=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xa0b0f0,0xe0e0e0];
 const ME=()=>NET.on?NET.id:"you";
@@ -1985,6 +1987,7 @@ addEventListener("pagehide",()=>{
   try{setTimeout(()=>NET.peer&&NET.peer.destroy(),0)}catch(e){}
 });
 $("ver").textContent="버전 "+GAME_VER;
+
 // ---- 캐릭터 색: 시작 화면에서 고름 (다른 사람 화면의 내 캐릭터·이름표, 내 1인칭 팔·손) ----
 const MYCOLS=[0xe9b2ac,0xb2cdee,0xcdb6ea,0xb8e0b0,0xf0d890,0x9fe0e0,0xf0b0d8,0xd0c0a0,0xd9534f,0xf0883e,0x4f7cd9,0x3a3f47];
 let myCol=0xcfcfee;try{const v=parseInt(localStorage.getItem("col"));if(MYCOLS.includes(v))myCol=v}catch(e){}
@@ -2022,7 +2025,7 @@ function loop(){
     if(playing){
       if(fps<40&&GQ.scale>GQ.min){GQ.scale=Math.max(GQ.min,GQ.scale-.1);applyScale()}
       else if(fps>56&&GQ.scale<GQ.max){GQ.scale=Math.min(GQ.max,GQ.scale+.05);applyScale()}
-      GQ.shadowEvery=fps<30?3:(fps<50||LOWEND)?2:1;
+      GQ.shadowEvery=LOWEND?3:fps<30?3:fps<50?2:1;
     }
   }
   if(!playing)try{animGun(0)}catch(e){} // 시작 화면에서도 왼팔 위치 계산 (안 하면 팔 마디가 기본 길이로 길게 보임)
